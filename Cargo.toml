@@ -24,7 +24,9 @@ smol_socket = ["netlink-proto/smol_socket"]
 
 [dependencies]
 bitflags = "2"
-futures = "0.3.17"
+futures-channel = "0.3.17"
+futures-core = "0.3.17"
+futures-util = { version = "0.3.17", default-features = false, features = ["std"] }
 log = "0.4.14"
 tokio = { version = "1.0.1", features = ["rt"], optional = true}
 genetlink = { default-features = false, version = "1.0.0-rc2" }

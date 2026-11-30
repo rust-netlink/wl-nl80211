@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::io;
 
-use futures::channel::mpsc::UnboundedReceiver;
+use futures_channel::mpsc::UnboundedReceiver;
 use genetlink::{GenetlinkError, RawGenlMessage};
 use netlink_packet_core::{
     Emitable, NLM_F_REQUEST, NetlinkMessage, NetlinkPayload,

@@ -2,7 +2,7 @@
 
 use std::env::args;
 
-use futures::stream::TryStreamExt;
+use futures_util::stream::TryStreamExt;
 use netlink_packet_core::{DecodeError, ErrorContext};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
