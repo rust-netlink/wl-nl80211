@@ -6,7 +6,7 @@
 //
 //     cargo run --example nl80211_multicast -- 5
 
-use futures::StreamExt;
+use futures_util::StreamExt;
 use tokio::time::Duration;
 use wl_nl80211::{
     Nl80211Event, Nl80211MulticastGroup, new_multicast_connection,

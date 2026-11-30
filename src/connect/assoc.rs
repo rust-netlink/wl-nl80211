@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-use futures::TryStream;
+use futures_core::TryStream;
 use netlink_packet_core::{EthernetProtocol, NLM_F_ACK, NLM_F_REQUEST, Nla};
 use netlink_packet_generic::GenlMessage;
 

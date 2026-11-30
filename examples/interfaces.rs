@@ -25,7 +25,7 @@
 //! is one hex string instead of individual bytes as arguments.
 
 use anyhow::{Context, anyhow, bail};
-use futures::stream::TryStreamExt;
+use futures_util::stream::TryStreamExt;
 use log::{debug, info};
 use std::env;
 use wl_nl80211::{

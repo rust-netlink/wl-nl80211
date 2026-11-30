@@ -2,7 +2,7 @@
 
 use std::ops::Deref;
 
-use futures::TryStream;
+use futures_core::TryStream;
 use netlink_packet_core::{
     DecodeError, DefaultNla, EncodeError, ErrorContext, NLA_F_NESTED,
     NLM_F_ACK, NLM_F_REQUEST, Nla, NlaBuffer, NlasIterator, Parseable,

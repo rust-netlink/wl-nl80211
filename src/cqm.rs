@@ -29,7 +29,7 @@
  *
  */
 
-use futures::TryStream;
+use futures_core::TryStream;
 use netlink_packet_core::{
     DecodeError, DefaultNla, EncodeError, ErrorContext, NLM_F_ACK,
     NLM_F_REQUEST, Nla, NlaBuffer, NlasIterator, Parseable, append_i32,

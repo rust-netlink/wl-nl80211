@@ -4,7 +4,7 @@ use crate::handle::nl80211_execute;
 use crate::{
     Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Handle, Nl80211Message,
 };
-use futures::TryStream;
+use futures_core::TryStream;
 use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
 use netlink_packet_generic::GenlMessage;
 

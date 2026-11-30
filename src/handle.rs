@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 
-use futures::{FutureExt, Stream, StreamExt, TryStream, future::Either};
+use futures_core::{Stream, TryStream};
+use futures_util::{
+    FutureExt, StreamExt,
+    future::{Either, err},
+};
 use genetlink::GenetlinkHandle;
 use netlink_packet_core::NetlinkMessage;
 use netlink_packet_generic::GenlMessage;
@@ -135,10 +139,7 @@ pub(crate) async fn nl80211_execute(
             Either::Left(response.map(move |msg| Ok(try_nl80211!(msg))))
         }
         Err(e) => Either::Right(
-            futures::future::err::<GenlMessage<Nl80211Message>, Nl80211Error>(
-                e,
-            )
-            .into_stream(),
+            err::<GenlMessage<Nl80211Message>, Nl80211Error>(e).into_stream(),
         ),
     }
 }
