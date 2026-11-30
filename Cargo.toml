@@ -19,29 +19,28 @@ crate-type = ["lib"]
 
 [features]
 default = ["tokio_socket"]
-tokio_socket = ["netlink-proto/tokio_socket", "tokio"]
+tokio_socket = ["netlink-proto/tokio_socket"]
 smol_socket = ["netlink-proto/smol_socket"]
 
 [dependencies]
 bitflags = "2"
-futures-channel = "0.3.17"
-futures-core = "0.3.17"
+futures-channel = { version = "0.3.17", default-features = false, features = ["std"] }
+futures-core = { version = "0.3.17", default-features = false, features = ["std"] }
 futures-util = { version = "0.3.17", default-features = false, features = ["std"] }
 log = "0.4.14"
-tokio = { version = "1.0.1", features = ["rt"], optional = true}
 genetlink = { default-features = false, version = "1.0.0-rc2" }
 netlink-packet-core = { version = "1.0.0-rc2" }
 netlink-packet-generic = "1.0.0-rc2"
 netlink-proto = { default-features = false, version = "1.0.0-rc2" }
 netlink-sys = { version = "1.0.0-rc2" }
-libc = "0.2"
 zerocopy = { version = "0.8", features = ["derive"] }
 
 [dev-dependencies]
-env_logger = "0.11.0"
+env_logger = { version = "0.11.0", default-features = false }
 anyhow = "1.0.100"
-hex = "0.4.3"
+hex = { version = "0.4.3", default-features = false, features = ["std"] }
 
 [dev-dependencies.tokio]
 version = "1.11.0"
+default-features = false
 features = ["macros", "rt", "rt-multi-thread", "time", "net"]
