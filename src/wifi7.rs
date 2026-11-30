@@ -185,23 +185,24 @@ impl Emitable for Ieee80211EhtMcsNssSupp {
 
 impl Ieee80211EhtMcsNssSupp {
     pub fn parse(buf: &[u8]) -> Result<Self, DecodeError> {
-        if buf.len() > Ieee80211EhtMcsNssSuppOnly20Mhz::LENGTH {
-            if buf.len() >= Ieee80211EhtMcsNssSuppMoreThan20Mhz::LENGTH {
+        match buf.len() {
+            Ieee80211EhtMcsNssSuppOnly20Mhz::LENGTH => {
+                Ok(Self::Only20Mhz(Ieee80211EhtMcsNssSuppOnly20Mhz::parse(buf)))
+            }
+            Ieee80211EhtMcsNssSuppMoreThan20Mhz::LENGTH => {
                 Ok(Self::MoreThan20Mhz(
                     Ieee80211EhtMcsNssSuppMoreThan20Mhz::parse(buf),
                 ))
-            } else {
-                Err(format!(
-                    "Invalid NL80211_BAND_IFTYPE_ATTR_EHT_CAP_MCS_SET \
-                    data, expecting u8 array with size {} or {}, but got {}",
-                    Ieee80211EhtMcsNssSuppOnly20Mhz::LENGTH,
-                    Ieee80211EhtMcsNssSuppMoreThan20Mhz::LENGTH,
-                    buf.len()
-                )
-                .into())
             }
-        } else {
-            Ok(Self::Only20Mhz(Ieee80211EhtMcsNssSuppOnly20Mhz::parse(buf)))
+            // The kernel's ieee80211_eht_mcs_nss_size() also emits one,
+            // two, or four bandwidth records (3, 6, or 12 octets).
+            3 | 6 | 12 => Ok(Self::Other(buf.to_vec())),
+            _ => Err(format!(
+                "Invalid NL80211_BAND_IFTYPE_ATTR_EHT_CAP_MCS_SET data, \
+                 expecting 3, 4, 6, 9, or 12 bytes, but got {}",
+                buf.len()
+            )
+            .into()),
         }
     }
 }
@@ -231,5 +232,21 @@ impl Emitable for Ieee80211EhtPpeThres {
     fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
         append_bytes(out, &self.0);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Ieee80211EhtMcsNssSupp;
+
+    #[test]
+    fn parses_all_kernel_eht_mcs_set_sizes() {
+        for size in [3, 4, 6, 9, 12] {
+            assert!(
+                Ieee80211EhtMcsNssSupp::parse(&vec![0xff; size]).is_ok(),
+                "size {size} must be accepted"
+            );
+        }
+        assert!(Ieee80211EhtMcsNssSupp::parse(&[0; 5]).is_err());
     }
 }
