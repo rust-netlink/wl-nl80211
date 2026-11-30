@@ -346,7 +346,7 @@ const NL80211_BAND_IFTYPE_ATTR_EHT_CAP_PPE: u16 = 11;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
-pub enum Nl80211BandIftypeData {
+pub enum Nl80211BandIftypeAttr {
     IfTypes(Vec<Nl80211IfType>),
     HeCapMac(Ieee80211HeMacCapInfo),
     HeCapPhy(Ieee80211HePhyCapInfo),
@@ -362,7 +362,43 @@ pub enum Nl80211BandIftypeData {
     Other(DefaultNla),
 }
 
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub struct Nl80211BandIftypeData {
+    /// One-based netlink attribute kind for this array entry.
+    pub index: u16,
+    pub attributes: Vec<Nl80211BandIftypeAttr>,
+}
+
 impl Nla for Nl80211BandIftypeData {
+    fn kind(&self) -> u16 {
+        self.index
+    }
+
+    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+        self.attributes.as_slice().emit(out)
+    }
+}
+
+impl<'a> Parseable<NlaBuffer<'a>> for Nl80211BandIftypeData {
+    fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
+        let index = buf.kind();
+        let payload = buf.value();
+        let err_msg = format!(
+            "Invalid NL80211_BAND_ATTR_IFTYPE_DATA entry {index} value \
+            {payload:?}"
+        );
+        let mut attributes = Vec::new();
+        for nla in NlasIterator::new(payload).context(err_msg.clone())? {
+            attributes.push(
+                Nl80211BandIftypeAttr::parse(&nla).context(err_msg.clone())?,
+            );
+        }
+        Ok(Self { index, attributes })
+    }
+}
+
+impl Nla for Nl80211BandIftypeAttr {
     fn kind(&self) -> u16 {
         match self {
             Self::IfTypes(_) => NL80211_BAND_IFTYPE_ATTR_IFTYPES,
@@ -403,7 +439,7 @@ impl Nla for Nl80211BandIftypeData {
     }
 }
 
-impl<'a> Parseable<NlaBuffer<'a>> for Nl80211BandIftypeData {
+impl<'a> Parseable<NlaBuffer<'a>> for Nl80211BandIftypeAttr {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
         Ok(match buf.kind() {

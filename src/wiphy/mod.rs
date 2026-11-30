@@ -9,8 +9,9 @@ mod set;
 mod wowlan;
 
 pub use self::band::{
-    Nl80211Band, Nl80211BandIftypeData, Nl80211BandInfo, Nl80211BandType,
-    Nl80211BandTypes, Nl80211Frequency, Nl80211FrequencyInfo, Nl80211Rate,
+    Nl80211Band, Nl80211BandIftypeAttr, Nl80211BandIftypeData, Nl80211BandInfo,
+    Nl80211BandType, Nl80211BandTypes, Nl80211Frequency, Nl80211FrequencyInfo,
+    Nl80211IfType, Nl80211Rate,
 };
 pub use self::get::Nl80211WiphyGetRequest;
 pub use self::handle::{Nl80211Channel, Nl80211WiphyHandle};
