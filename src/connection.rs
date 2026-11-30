@@ -17,7 +17,8 @@ use netlink_sys::{AsyncSocket, Socket, SocketAddr};
 use crate::Nl80211Handle;
 
 const NL80211_FAMILY_NAME: &str = "nl80211";
-const NETLINK_GENERIC: isize = libc::NETLINK_GENERIC as isize;
+// `NETLINK_GENERIC` from Linux uapi `linux/netlink.h`.
+const NETLINK_GENERIC: isize = 16;
 const GENL_ID_CTRL: u16 = 0x10;
 
 /// Multicast groups of the nl80211 family.
