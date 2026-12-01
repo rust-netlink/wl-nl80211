@@ -147,18 +147,42 @@ impl<'a> Parseable<NlaBuffer<'a>> for Nl80211SurveyInfo {
                     "Invalid {} value {payload:?}",
                     stringify!(NL80211_SURVEY_INFO_TIME_RX),
                 );
-                Self::TimeTx(parse_u64(payload).context(err_msg)?)
+                Self::TimeRx(parse_u64(payload).context(err_msg)?)
             }
             NL80211_SURVEY_INFO_TIME_TX => {
                 let err_msg = format!(
                     "Invalid {} value {payload:?}",
                     stringify!(NL80211_SURVEY_INFO_TIME_TX),
                 );
-                Self::TimeRx(parse_u64(payload).context(err_msg)?)
+                Self::TimeTx(parse_u64(payload).context(err_msg)?)
             }
             _ => Self::Other(
                 DefaultNla::parse(buf).context("invalid NLA (unknown kind)")?,
             ),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use netlink_packet_core::{Nla, NlaBuffer, Parseable};
+
+    use super::Nl80211SurveyInfo;
+
+    fn parse(kind: u16, value: u64) -> Nl80211SurveyInfo {
+        let attr = netlink_packet_core::DefaultNla::new(
+            kind,
+            value.to_ne_bytes().to_vec(),
+        );
+        let mut bytes = Vec::new();
+        attr.emit(&mut bytes).expect("emit survey info");
+        Nl80211SurveyInfo::parse(&NlaBuffer::new(&bytes).expect("NLA buffer"))
+            .expect("parse survey info")
+    }
+
+    #[test]
+    fn keeps_survey_rx_and_tx_attributes_distinct() {
+        assert_eq!(parse(7, 11), Nl80211SurveyInfo::TimeRx(11));
+        assert_eq!(parse(8, 22), Nl80211SurveyInfo::TimeTx(22));
     }
 }
