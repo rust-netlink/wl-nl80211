@@ -29,7 +29,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let _ = tokio::time::timeout(Duration::from_secs(duration), async {
         while let Some((msg, _)) = messages.next().await {
-            if let Some(event) = Nl80211Event::parse(msg) {
+            if let Ok(event) = Nl80211Event::parse(msg) {
                 println!("{event:?}");
             }
         }

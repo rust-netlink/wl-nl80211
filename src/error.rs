@@ -2,7 +2,7 @@
 
 use std::fmt::{self, Display};
 
-use genetlink::GenetlinkError;
+use genetlink::{GenetlinkError, RawGenlMessage};
 use netlink_packet_core::DecodeError;
 use netlink_packet_core::{ErrorMessage, NetlinkMessage};
 use netlink_packet_generic::GenlMessage;
@@ -12,6 +12,7 @@ use crate::Nl80211Message;
 #[derive(Debug)]
 pub enum Nl80211Error {
     UnexpectedMessage(NetlinkMessage<GenlMessage<Nl80211Message>>),
+    UnexpectedRawMessage(NetlinkMessage<RawGenlMessage>),
     NetlinkError(ErrorMessage),
     RequestFailed(String),
     DecodeFailed(DecodeError),
@@ -23,6 +24,9 @@ impl Display for Nl80211Error {
         match self {
             Self::UnexpectedMessage(msg) => {
                 write!(f, "Received an unexpected message {msg:?}")
+            }
+            Self::UnexpectedRawMessage(msg) => {
+                write!(f, "Received an unexpected raw message {msg:?}")
             }
             Self::NetlinkError(msg) => {
                 write!(f, "Received a netlink error message {msg}")
