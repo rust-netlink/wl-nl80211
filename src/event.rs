@@ -285,7 +285,15 @@ fn parse_external_auth(msg: Nl80211Message) -> Nl80211Event {
             Nl80211Attr::AkmSuites(suites) => Some(suites.clone()),
             _ => None,
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+        .into_iter()
+        .map(|suite| match suite {
+            // cfg80211 historically emitted only the SAE suite in
+            // big-endian order for compatibility with older userspace.
+            Ieee80211AkmSuite::Other(0x08ac_0f00) => Ieee80211AkmSuite::Sae,
+            suite => suite,
+        })
+        .collect();
     let mld_address = msg.attributes.iter().find_map(|attr| match attr {
         Nl80211Attr::Other(nla)
             if nla.kind() == crate::attr::NL80211_ATTR_MLD_ADDR =>

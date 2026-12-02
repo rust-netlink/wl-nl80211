@@ -741,6 +741,28 @@ fn test_external_auth_event_retains_typed_and_raw_data() {
     }
 }
 
+// cfg80211 sends the SAE AKM in `NL80211_ATTR_AKM_SUITES` in big-endian
+// order for compatibility with older wpa_supplicant versions. The generic
+// attribute parser decodes AKM suites in host byte order, so this event
+// parser must normalize that one historical encoding.
+#[test]
+fn test_external_auth_event_normalizes_big_endian_sae_akm() {
+    let message = Nl80211Message {
+        cmd: Nl80211Command::ExternalAuth,
+        attributes: vec![
+            Nl80211Attr::ExternalAuthAction(Nl80211ExternalAuthAction::Start),
+            Nl80211Attr::AkmSuites(vec![Ieee80211AkmSuite::Other(0x08ac_0f00)]),
+        ],
+    };
+
+    match Nl80211Event::parse(wrap_event(message)).expect("parse event") {
+        Nl80211Event::ExternalAuth(event) => {
+            assert_eq!(vec![Ieee80211AkmSuite::Sae], event.akm_suites);
+        }
+        other => panic!("unexpected event: {other:?}"),
+    }
+}
+
 /// Wrap an `Nl80211Message` the way the kernel sends it: a genl header
 /// carrying the command in front of the attribute list.
 fn wrap_event(msg: Nl80211Message) -> NetlinkMessage<RawGenlMessage> {
