@@ -28,3 +28,8 @@ jobs:
 
       - name: Test with smol_socket feature
         run: cargo test --features smol_socket
+
+      - name: Test without default features (smol_socket)
+        run: |
+          cargo test --all-targets --no-default-features \
+            --features smol_socket

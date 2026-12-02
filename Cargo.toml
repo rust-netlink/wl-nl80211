@@ -44,3 +44,39 @@ hex = { version = "0.4.3", default-features = false, features = ["std"] }
 version = "1.11.0"
 default-features = false
 features = ["macros", "rt", "rt-multi-thread", "time", "net"]
+
+[[example]]
+name = "dump_nl80211_iface"
+required-features = ["tokio_socket"]
+
+[[example]]
+name = "dump_nl80211_scan"
+required-features = ["tokio_socket"]
+
+[[example]]
+name = "dump_nl80211_station"
+required-features = ["tokio_socket"]
+
+[[example]]
+name = "dump_nl80211_survey"
+required-features = ["tokio_socket"]
+
+[[example]]
+name = "dump_nl80211_wiphy"
+required-features = ["tokio_socket"]
+
+[[example]]
+name = "interfaces"
+required-features = ["tokio_socket"]
+
+[[example]]
+name = "nl80211_multicast"
+required-features = ["tokio_socket"]
+
+[[example]]
+name = "nl80211_set_wiphy"
+required-features = ["tokio_socket"]
+
+[[example]]
+name = "nl80211_trigger_scan"
+required-features = ["tokio_socket"]

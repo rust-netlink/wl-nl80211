@@ -28,9 +28,10 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: clippy-tokio-socket
-        run: cargo clippy -- -D warnings
+        run: cargo clippy --all-targets -- -D warnings
 
       - name: clippy-smol-socket
         run: |
             cargo clippy \
-              --no-default-features --features smol_socket -- -D warnings
+              --all-targets --no-default-features --features smol_socket \
+              -- -D warnings
