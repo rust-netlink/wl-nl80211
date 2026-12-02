@@ -1,18 +1,14 @@
 // SPDX-License-Identifier: MIT
 
-// IEEE 802.11 SSID holds 0..32 arbitrary octets, it is not required to be a
-// valid UTF-8 string (e.g. GBK encoded AP names are common). The parser
-// therefore always stores the SSID octets verbatim in the `SsidRaw`
-// variants, and adds the `Ssid` string view as well when the octets are
-// valid UTF-8, so a received SSID can neither be mangled nor fail a parse.
-// Only the raw attribute is emitted.
+// IEEE 802.11 SSIDs contain 0..32 arbitrary octets. The parser must retain
+// those octets verbatim while exposing a UTF-8 view only when one exists.
 
-use netlink_packet_core::{Emitable, Parseable, ParseableParametrized};
+use netlink_packet_core::{Emitable, Nla, Parseable, ParseableParametrized};
 use netlink_packet_generic::GenlHeader;
 
 use crate::{
-    Ieee80211Element, Ieee80211Elements, Nl80211Attr, Nl80211Command,
-    Nl80211Message, Nl80211SchedScanMatch, Nl80211SchedScanMatchAttr,
+    Ieee80211Element, Ieee80211Elements, Nl80211Attr, Nl80211Message,
+    Nl80211SchedScanMatch, Nl80211SchedScanMatchAttr, Nl80211Ssid,
 };
 
 const NL80211_CMD_GET_SCAN: u8 = 32;
@@ -20,14 +16,14 @@ const NL80211_CMD_GET_SCAN: u8 = 32;
 // GBK encoded '无线', invalid UTF-8.
 const NON_UTF8_SSID: [u8; 4] = [0xce, 0xde, 0xcf, 0xdf];
 
-/// Emit `attrs` as the attribute region of a nl80211 message.
 fn emit(attrs: &[Nl80211Attr]) -> Vec<u8> {
     let mut raw = Vec::new();
-    attrs.emit(&mut raw).unwrap();
+    for attr in attrs {
+        attr.emit(&mut raw).unwrap();
+    }
     raw
 }
 
-/// Emit `elements` as the information elements of a frame.
 fn emit_elements(elements: &[Ieee80211Element]) -> Vec<u8> {
     let elements = Ieee80211Elements(elements.to_vec());
     let mut raw = Vec::new();
@@ -35,7 +31,6 @@ fn emit_elements(elements: &[Ieee80211Element]) -> Vec<u8> {
     raw
 }
 
-/// Parse the attribute region of a nl80211 message.
 fn parse(raw: &[u8]) -> Nl80211Message {
     Nl80211Message::parse_with_param(
         raw,
@@ -48,193 +43,61 @@ fn parse(raw: &[u8]) -> Nl80211Message {
 }
 
 #[test]
-fn ie_ssid_keeps_raw_and_string_view() {
-    // A single element is stored raw, the string view is added by the list
-    // parser.
-    let element = Ieee80211Element::SsidRaw(b"Test-WIFI".to_vec());
-    let mut buffer = Vec::new();
-    element.emit(&mut buffer).unwrap();
-    assert_eq!(Ieee80211Element::parse(&buffer).unwrap(), element);
-
-    for ssid in [b"Test-WIFI".to_vec(), b"Test\0WIFI".to_vec()] {
-        let raw = emit_elements(&[Ieee80211Element::SsidRaw(ssid.clone())]);
-        assert_eq!(
-            Ieee80211Elements::parse(&raw).unwrap().0,
-            vec![
-                Ieee80211Element::SsidRaw(ssid.clone()),
-                Ieee80211Element::Ssid(String::from_utf8(ssid).unwrap()),
-            ]
-        );
-    }
-
-    // A SSID which is not valid UTF-8 has no string view.
-    let raw =
-        emit_elements(&[Ieee80211Element::SsidRaw(NON_UTF8_SSID.to_vec())]);
-    assert_eq!(
-        Ieee80211Elements::parse(&raw).unwrap().0,
-        vec![Ieee80211Element::SsidRaw(NON_UTF8_SSID.to_vec())]
-    );
-}
-
-// A valid UTF-8 SSID is stored raw and as string, a SSID holding a NUL is
-// kept verbatim rather than being trimmed.
-#[test]
-fn attr_ssid_keeps_raw_and_string_view() {
-    for ssid in [b"Test-WIFI".to_vec(), b"Test\0WIFI".to_vec()] {
-        let raw = emit(&[Nl80211Attr::SsidRaw(ssid.clone())]);
-        assert_eq!(
-            parse(&raw).attributes,
-            vec![
-                Nl80211Attr::SsidRaw(ssid.clone()),
-                Nl80211Attr::Ssid(String::from_utf8(ssid).unwrap()),
-            ]
-        );
-    }
+fn ssid_exposes_bytes_and_utf8_view() {
+    let ssid = Nl80211Ssid::from(b"Test\0WIFI".as_slice());
+    assert_eq!(b"Test\0WIFI", ssid.as_bytes());
+    assert_eq!(Some("Test\0WIFI"), ssid.as_str());
 }
 
 #[test]
-fn attr_ssid_without_utf8_has_no_string_view() {
-    let raw = emit(&[Nl80211Attr::SsidRaw(NON_UTF8_SSID.to_vec())]);
-    assert_eq!(
-        parse(&raw).attributes,
-        vec![Nl80211Attr::SsidRaw(NON_UTF8_SSID.to_vec())]
-    );
+fn ssid_without_utf8_has_no_string_view() {
+    let ssid = Nl80211Ssid::from(NON_UTF8_SSID.as_slice());
+    assert_eq!(NON_UTF8_SSID, ssid.as_bytes());
+    assert_eq!(None, ssid.as_str());
 }
 
-// NL80211_ATTR_SCAN_SSIDS carries one SSID per child NLA, the kernel
-// multicasts it back with TRIGGER_SCAN/NEW_SCAN_RESULTS.
 #[test]
-fn scan_ssids_keep_raw_and_string_view() {
-    let raw = emit(&[Nl80211Attr::ScanSsidsRaw(vec![
-        b"Test-WIFI".to_vec(),
-        Vec::new(),
-    ])]);
-    assert_eq!(
-        parse(&raw).attributes,
-        vec![
-            Nl80211Attr::ScanSsidsRaw(vec![b"Test-WIFI".to_vec(), Vec::new()]),
-            Nl80211Attr::ScanSsids(vec![
-                "Test-WIFI".to_string(),
-                String::new()
-            ]),
-        ]
-    );
-
-    // One SSID which is not valid UTF-8 leaves the string view out.
-    let raw = emit(&[Nl80211Attr::ScanSsidsRaw(vec![
-        NON_UTF8_SSID.to_vec(),
-        b"Test-WIFI".to_vec(),
-    ])]);
-    assert_eq!(
-        parse(&raw).attributes,
-        vec![Nl80211Attr::ScanSsidsRaw(vec![
-            NON_UTF8_SSID.to_vec(),
-            b"Test-WIFI".to_vec(),
-        ])]
-    );
-}
-
-// The string view is only a convenience for consumers, the raw attribute is
-// the one which goes back on the wire.
-#[test]
-fn string_view_is_not_emitted() {
-    for attrs in [
-        vec![Nl80211Attr::SsidRaw(b"Test-WIFI".to_vec())],
-        vec![Nl80211Attr::ScanSsidsRaw(vec![b"Test-WIFI".to_vec()])],
+fn attr_ssid_roundtrips_as_one_attribute() {
+    for ssid in [
+        Nl80211Ssid::from("Test-WIFI"),
+        Nl80211Ssid::from(b"Test\0WIFI".as_slice()),
+        Nl80211Ssid::from(NON_UTF8_SSID.as_slice()),
     ] {
-        let raw = emit(&attrs);
-        let msg = parse(&raw);
-        assert_eq!(msg.cmd, Nl80211Command::GetScan);
-        assert_eq!(msg.attributes.len(), 2);
-
-        let mut re_emitted = Vec::new();
-        msg.emit(&mut re_emitted).unwrap();
-        assert_eq!(re_emitted, raw);
+        let raw = emit(&[Nl80211Attr::Ssid(ssid.clone())]);
+        assert_eq!(parse(&raw).attributes, vec![Nl80211Attr::Ssid(ssid)]);
     }
 }
 
-// The raw attribute wins over the string one, whatever their content.
 #[test]
-fn raw_ssid_is_preferred_over_string() {
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::GetScan,
-        attributes: vec![
-            Nl80211Attr::Ssid("String-SSID".to_string()),
-            Nl80211Attr::SsidRaw(b"Raw-SSID".to_vec()),
-        ],
-    };
-    let mut buffer = Vec::new();
-    msg.emit(&mut buffer).unwrap();
-    assert_eq!(buffer, emit(&[Nl80211Attr::SsidRaw(b"Raw-SSID".to_vec())]));
-
-    // Without a raw SSID the string one is emitted.
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::GetScan,
-        attributes: vec![Nl80211Attr::Ssid("String-SSID".to_string())],
-    };
-    let mut buffer = Vec::new();
-    msg.emit(&mut buffer).unwrap();
-    assert_eq!(
-        buffer,
-        emit(&[Nl80211Attr::Ssid("String-SSID".to_string())])
-    );
+fn scan_ssids_roundtrip_without_derived_attributes() {
+    let ssids = vec![
+        Nl80211Ssid::from("Test-WIFI"),
+        Nl80211Ssid::default(),
+        Nl80211Ssid::from(NON_UTF8_SSID.as_slice()),
+    ];
+    let raw = emit(&[Nl80211Attr::ScanSsids(ssids.clone())]);
+    assert_eq!(parse(&raw).attributes, vec![Nl80211Attr::ScanSsids(ssids)]);
 }
 
-// The string variants are used when building a message, they emit the same
-// octets as their raw counterpart.
 #[test]
-fn string_variants_emit_octets() {
-    assert_eq!(
-        emit(&[Nl80211Attr::Ssid("Test-WIFI".to_string())]),
-        emit(&[Nl80211Attr::SsidRaw(b"Test-WIFI".to_vec())])
-    );
-    assert_eq!(
-        emit(&[Nl80211Attr::ScanSsids(vec!["Test-WIFI".to_string()])]),
-        emit(&[Nl80211Attr::ScanSsidsRaw(vec![b"Test-WIFI".to_vec()])])
-    );
-
-    let element = Ieee80211Element::Ssid("Test-WIFI".to_string());
-    let mut buffer = Vec::new();
-    element.emit(&mut buffer).unwrap();
-    assert_eq!(
-        Ieee80211Element::parse(&buffer).unwrap(),
-        Ieee80211Element::SsidRaw(b"Test-WIFI".to_vec())
-    );
-}
-
-// NL80211_SCHED_SCAN_MATCH_ATTR_SSID is parsed by the nested match set
-// parser, which stores the SSID raw and adds the string view.
-#[test]
-fn sched_scan_match_ssid_keeps_raw_and_string_view() {
-    for (ssid, expected) in [
-        (
-            b"WifiRefTest".to_vec(),
-            vec![
-                Nl80211SchedScanMatchAttr::SsidRaw(b"WifiRefTest".to_vec()),
-                Nl80211SchedScanMatchAttr::Ssid("WifiRefTest".to_string()),
-            ],
-        ),
-        (
-            NON_UTF8_SSID.to_vec(),
-            vec![Nl80211SchedScanMatchAttr::SsidRaw(NON_UTF8_SSID.to_vec())],
-        ),
+fn information_element_ssid_roundtrips_without_derived_elements() {
+    for ssid in [
+        Nl80211Ssid::from("Test-WIFI"),
+        Nl80211Ssid::from(NON_UTF8_SSID.as_slice()),
     ] {
-        let attrs =
-            vec![Nl80211Attr::SchedScanMatch(vec![Nl80211SchedScanMatch(
-                vec![Nl80211SchedScanMatchAttr::SsidRaw(ssid)],
-            )])];
-        let raw = emit(&attrs);
-        let msg = parse(&raw);
-        assert_eq!(
-            msg.attributes,
-            vec![Nl80211Attr::SchedScanMatch(vec![Nl80211SchedScanMatch(
-                expected
-            )])]
-        );
-
-        // The string view is not emitted.
-        let mut re_emitted = Vec::new();
-        msg.emit(&mut re_emitted).unwrap();
-        assert_eq!(re_emitted, raw);
+        let elements = vec![Ieee80211Element::Ssid(ssid)];
+        let raw = emit_elements(&elements);
+        assert_eq!(Ieee80211Elements::parse(&raw).unwrap().0, elements);
     }
+}
+
+#[test]
+fn sched_scan_match_ssid_roundtrips_without_derived_attributes() {
+    let attrs = vec![Nl80211Attr::SchedScanMatch(vec![Nl80211SchedScanMatch(
+        vec![Nl80211SchedScanMatchAttr::Ssid(Nl80211Ssid::from(
+            NON_UTF8_SSID.as_slice(),
+        ))],
+    )])];
+    let raw = emit(&attrs);
+    assert_eq!(parse(&raw).attributes, attrs);
 }

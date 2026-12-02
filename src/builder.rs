@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 
 use netlink_packet_core::Nla;
 
-use crate::Nl80211Attr;
+use crate::{Nl80211Attr, Nl80211Ssid};
 
 #[derive(Debug)]
 pub struct Nl80211AttrsBuilder<T> {
@@ -62,7 +62,7 @@ impl<T> Nl80211AttrsBuilder<T> {
         self.replace(Nl80211Attr::IfIndex(if_index))
     }
 
-    pub fn ssid(self, ssid: &str) -> Self {
-        self.append(Nl80211Attr::Ssid(ssid.to_string()))
+    pub fn ssid(self, ssid: impl Into<Nl80211Ssid>) -> Self {
+        self.append(Nl80211Attr::Ssid(ssid.into()))
     }
 }

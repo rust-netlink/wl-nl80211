@@ -28,6 +28,7 @@ mod mlo;
 mod rekey;
 mod rekey_request;
 mod scan;
+mod ssid;
 mod station;
 mod stats;
 mod survey;
@@ -164,6 +165,7 @@ pub use self::scan::{
     Nl80211SchedScanMatch, Nl80211SchedScanMatchAttr, Nl80211SchedScanPlan,
     Nl80211SchedScanPlanAttr,
 };
+pub use self::ssid::Nl80211Ssid;
 pub use self::station::{
     Nl80211EhtGi, Nl80211EhtRuAllocation, Nl80211HeGi, Nl80211HeRuAllocation,
     Nl80211MeshPowerMode, Nl80211PeerLinkState, Nl80211RateInfo,

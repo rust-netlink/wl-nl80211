@@ -172,11 +172,7 @@ impl Nl80211KeyRequestBuilder {
 
     /// Build the attribute list for a `NL80211_CMD_NEW_KEY` request.
     pub fn build(self) -> Vec<Nl80211Attr> {
-        // `Ieee80211CipherSuite` stores the 802.11 element byte-order; the
-        // netlink `NL80211_KEY_CIPHER` attribute expects the kernel's u32
-        // (OUI in the high bytes), so swap — see the `CiphersPairwise` emit
-        // in `attr.rs`.
-        let cipher = u32::from(self.cipher).swap_bytes();
+        let cipher = u32::from(self.cipher);
         let mut key = vec![
             Nl80211KeyAttr::Data(self.key_data),
             Nl80211KeyAttr::Cipher(cipher),

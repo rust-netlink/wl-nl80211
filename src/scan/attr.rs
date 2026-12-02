@@ -7,17 +7,17 @@ use netlink_packet_core::{
 
 #[cfg(doc)]
 use crate::Nl80211Attr;
+use crate::Nl80211Ssid;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Nla80211ScanSsidNla {
     index: u16,
-    /// SSID raw octets, IEEE 802.11 does not require them to be UTF-8.
-    ssid: Vec<u8>,
+    ssid: Nl80211Ssid,
 }
 
 impl Nla for Nla80211ScanSsidNla {
     fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
-        append_bytes(out, self.ssid.as_slice());
+        append_bytes(out, self.ssid.as_bytes());
         Ok(())
     }
 
@@ -38,27 +38,13 @@ impl std::ops::Deref for Nla80211ScanSsidNlas {
     }
 }
 
-impl From<&Vec<String>> for Nla80211ScanSsidNlas {
-    fn from(ssids: &Vec<String>) -> Self {
+impl From<&Vec<Nl80211Ssid>> for Nla80211ScanSsidNlas {
+    fn from(ssids: &Vec<Nl80211Ssid>) -> Self {
         let mut nlas = Vec::new();
         for (i, ssid) in ssids.iter().enumerate() {
             let nla = Nla80211ScanSsidNla {
                 index: i as u16,
-                ssid: ssid.as_bytes().to_vec(),
-            };
-            nlas.push(nla);
-        }
-        Nla80211ScanSsidNlas(nlas)
-    }
-}
-
-impl From<&Vec<Vec<u8>>> for Nla80211ScanSsidNlas {
-    fn from(ssids: &Vec<Vec<u8>>) -> Self {
-        let mut nlas = Vec::new();
-        for (i, ssid) in ssids.iter().enumerate() {
-            let nla = Nla80211ScanSsidNla {
-                index: i as u16,
-                ssid: ssid.to_vec(),
+                ssid: ssid.clone(),
             };
             nlas.push(nla);
         }
@@ -75,14 +61,13 @@ impl Nla80211ScanSsidNlas {
         {
             ssids.push(Nla80211ScanSsidNla {
                 index: index as u16,
-                ssid: nla.value().to_vec(),
+                ssid: Nl80211Ssid::from(nla.value()),
             });
         }
         Ok(Self(ssids))
     }
 
-    /// SSIDs raw octets.
-    pub(crate) fn raw_ssids(&self) -> Vec<Vec<u8>> {
+    pub(crate) fn ssids(&self) -> Vec<Nl80211Ssid> {
         self.0.iter().map(|nla| nla.ssid.clone()).collect()
     }
 }

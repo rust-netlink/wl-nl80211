@@ -13,7 +13,7 @@ use netlink_packet_generic::GenlMessage;
 use crate::mac::ETH_ALEN;
 use crate::{
     Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Handle, Nl80211Message,
-    nl80211_execute,
+    Nl80211Ssid, nl80211_execute,
 };
 
 #[derive(Debug, Clone)]
@@ -117,25 +117,11 @@ pub(crate) struct NestedIndexedNla<T> {
 
 /// An attribute of a nested list, i.e. one element of a match set or of a
 /// scan plan.
-pub(crate) trait NestedAttr: Nla {
-    /// Whether this attribute is the string form of an SSID `others` also
-    /// holds in its raw form: the raw attribute wins, the string one is not
-    /// emitted.
-    fn is_derived_view(&self, _others: &[Self]) -> bool
-    where
-        Self: Sized,
-    {
-        false
-    }
-}
+pub(crate) trait NestedAttr: Nla {}
 
 impl<T: NestedAttr> Nla for NestedIndexedNla<T> {
     fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
-        for attr in self
-            .attrs
-            .iter()
-            .filter(|attr| !attr.is_derived_view(&self.attrs))
-        {
+        for attr in &self.attrs {
             attr.emit(out)?;
         }
         Ok(())
@@ -176,45 +162,17 @@ impl<'a> Parseable<NlaBuffer<'a>> for Nl80211SchedScanMatch {
         let err = "Invalid NLA for NL80211_SCHED_SCAN_MATCH";
         let mut attrs = Vec::new();
         for nla in NlasIterator::new(buf.value()).context(err)? {
-            let attr = Nl80211SchedScanMatchAttr::parse(&nla).context(err)?;
-            let view = ssid_string_view(&attr);
-            attrs.push(attr);
-            // A received SSID is always stored raw, the `Ssid` string view
-            // of it is added as well when the octets are valid UTF-8.
-            if let Some(view) = view {
-                attrs.push(view);
-            }
+            attrs.push(Nl80211SchedScanMatchAttr::parse(&nla).context(err)?);
         }
         Ok(Self(attrs))
     }
 }
 
-/// The UTF-8 string view of a raw match set SSID, `None` when the SSID
-/// octets are not valid UTF-8.
-fn ssid_string_view(
-    attr: &Nl80211SchedScanMatchAttr,
-) -> Option<Nl80211SchedScanMatchAttr> {
-    match attr {
-        Nl80211SchedScanMatchAttr::SsidRaw(ssid) => std::str::from_utf8(ssid)
-            .ok()
-            .map(|ssid| Nl80211SchedScanMatchAttr::Ssid(ssid.to_string())),
-        _ => None,
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Nl80211SchedScanMatchAttr {
-    /// SSID to be used for matching, as a string when building a message. A
-    /// received SSID is always stored as
-    /// [Nl80211SchedScanMatchAttr::SsidRaw], this attribute is added as well
-    /// when the SSID octets are valid UTF-8. When both are present only the
-    /// raw attribute is emitted. Cannot use with
+    /// SSID to be used for matching. Cannot be used with
     /// [Nl80211SchedScanMatchAttr::Bssid].
-    Ssid(String),
-    /// SSID raw octets, stored verbatim. IEEE 802.11 allows any octets in
-    /// the SSID, so the parser always stores the octets here instead of
-    /// converting them to a string which could fail.
-    SsidRaw(Vec<u8>),
+    Ssid(Nl80211Ssid),
     /// RSSI threshold (in dBm) for reporting a BSS in scan results. Filtering
     /// is turned off if not specified. Note that if this attribute is in a
     /// match set of its own, then it is treated as the default value for all
@@ -234,7 +192,6 @@ impl Nla for Nl80211SchedScanMatchAttr {
     fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
         match self {
             Self::Ssid(v) => append_bytes(out, v.as_bytes()),
-            Self::SsidRaw(v) => append_bytes(out, v.as_slice()),
             Self::Bssid(v) => append_bytes(out, v),
             Self::Rssi(d) => append_i32(out, *d),
             Self::Other(attr) => append_bytes(out, attr.value()),
@@ -244,9 +201,7 @@ impl Nla for Nl80211SchedScanMatchAttr {
 
     fn kind(&self) -> u16 {
         match self {
-            Self::Ssid(_) | Self::SsidRaw(_) => {
-                NL80211_SCHED_SCAN_MATCH_ATTR_SSID
-            }
+            Self::Ssid(_) => NL80211_SCHED_SCAN_MATCH_ATTR_SSID,
             Self::Bssid(_) => NL80211_SCHED_SCAN_MATCH_ATTR_BSSID,
             Self::Rssi(_) => NL80211_SCHED_SCAN_MATCH_ATTR_RSSI,
             Self::Other(attr) => attr.kind(),
@@ -254,27 +209,14 @@ impl Nla for Nl80211SchedScanMatchAttr {
     }
 }
 
-impl NestedAttr for Nl80211SchedScanMatchAttr {
-    fn is_derived_view(&self, others: &[Self]) -> bool {
-        match self {
-            Self::Ssid(_) => {
-                others.iter().any(|attr| matches!(attr, Self::SsidRaw(_)))
-            }
-            _ => false,
-        }
-    }
-}
+impl NestedAttr for Nl80211SchedScanMatchAttr {}
 
 impl<'a> Parseable<NlaBuffer<'a>> for Nl80211SchedScanMatchAttr {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
         Ok(match buf.kind() {
             NL80211_SCHED_SCAN_MATCH_ATTR_SSID => {
-                // IEEE 802.11 SSID holds 0..32 arbitrary octets, store the
-                // octets verbatim: the SSID is not required to be valid
-                // UTF-8, converting it to a string must not fail the whole
-                // message.
-                Self::SsidRaw(payload.to_vec())
+                Self::Ssid(Nl80211Ssid::from(payload))
             }
             NL80211_SCHED_SCAN_MATCH_ATTR_RSSI => {
                 let err_msg = format!(

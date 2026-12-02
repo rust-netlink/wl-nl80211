@@ -6,7 +6,7 @@ use crate::{
     Nl80211Attr, Nl80211AttrsBuilder, Nl80211Handle, Nl80211ScanFlags,
     Nl80211ScanGetRequest, Nl80211ScanScheduleRequest,
     Nl80211ScanScheduleStopRequest, Nl80211ScanTriggerRequest,
-    Nl80211SchedScanMatch, Nl80211SchedScanPlan,
+    Nl80211SchedScanMatch, Nl80211SchedScanPlan, Nl80211Ssid,
 };
 
 #[derive(Debug, Clone)]
@@ -71,15 +71,21 @@ impl Nl80211Scan {
     pub fn new(if_index: u32) -> Nl80211AttrsBuilder<Self> {
         Nl80211AttrsBuilder::<Self>::new()
             .if_index(if_index)
-            .ssids(vec!["".to_string()])
+            .ssids(vec![Nl80211Ssid::default()])
     }
 }
 
 impl Nl80211AttrsBuilder<Nl80211Scan> {
     /// SSIDs to send probe request during active scan.
-    /// `vec!["".to_string()]` means wildcard.
-    pub fn ssids(self, ssids: Vec<String>) -> Self {
-        self.replace(Nl80211Attr::ScanSsids(ssids))
+    /// An empty SSID means wildcard.
+    pub fn ssids<I, S>(self, ssids: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<Nl80211Ssid>,
+    {
+        self.replace(Nl80211Attr::ScanSsids(
+            ssids.into_iter().map(Into::into).collect(),
+        ))
     }
 
     pub fn scan_flags(self, flags: Nl80211ScanFlags) -> Self {
@@ -92,13 +98,13 @@ impl Nl80211AttrsBuilder<Nl80211Scan> {
     /// radio listens on each channel for beacons sent periodically by an AP.
     /// This method will override existing ssids defined before:
     ///  * Enable passive scan will remove all SSIDs
-    ///  * Disable passive scan will replace existing SSIDs with
-    ///    `vec!["".to_string()]`
+    ///  * Disable passive scan will replace existing SSIDs with a single empty
+    ///    SSID
     pub fn passive(self, value: bool) -> Self {
         if value {
             self.remove(Nl80211Attr::ScanSsids(Vec::new()).kind())
         } else {
-            self.replace(Nl80211Attr::ScanSsids(vec!["".to_string()]))
+            self.replace(Nl80211Attr::ScanSsids(vec![Nl80211Ssid::default()]))
         }
     }
 
