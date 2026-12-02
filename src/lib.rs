@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 
+#[macro_use]
+mod macros;
+
 mod ap;
 mod attr;
 mod band;
@@ -22,7 +25,6 @@ mod iface;
 mod key;
 mod key_request;
 mod mac;
-mod macros;
 mod message;
 mod mlo;
 mod rekey;
