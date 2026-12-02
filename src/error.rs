@@ -4,10 +4,10 @@ use std::fmt::{self, Display};
 
 use genetlink::{GenetlinkError, RawGenlMessage};
 use netlink_packet_core::DecodeError;
-use netlink_packet_core::{ErrorMessage, NetlinkMessage};
+use netlink_packet_core::{ErrorMessage, NetlinkMessage, NetlinkPayload};
 use netlink_packet_generic::GenlMessage;
 
-use crate::Nl80211Message;
+use crate::{Nl80211Attr, Nl80211KeyAttr, Nl80211Message, Nl80211RekeyData};
 
 #[derive(Debug)]
 pub enum Nl80211Error {
@@ -46,16 +46,112 @@ impl std::error::Error for Nl80211Error {}
 impl From<GenetlinkError> for Nl80211Error {
     fn from(err: GenetlinkError) -> Self {
         match err {
-            GenetlinkError::NetlinkError(err) => Self::NetlinkError(err),
+            GenetlinkError::NetlinkError(err) => Self::from_netlink_error(err),
             GenetlinkError::DecodeError(err) => Self::DecodeFailed(err),
             err => Self::RequestFailed(err.to_string()),
         }
     }
 }
 
+impl Nl80211Error {
+    pub(crate) fn from_netlink_error(mut err: ErrorMessage) -> Self {
+        err.header.clear();
+        Self::NetlinkError(err)
+    }
+
+    pub(crate) fn unexpected_message(
+        mut msg: NetlinkMessage<GenlMessage<Nl80211Message>>,
+    ) -> Self {
+        redact_message(&mut msg);
+        Self::UnexpectedMessage(msg)
+    }
+
+    pub(crate) fn unexpected_raw_message(
+        mut msg: NetlinkMessage<RawGenlMessage>,
+    ) -> Self {
+        redact_raw_message(&mut msg);
+        Self::UnexpectedRawMessage(msg)
+    }
+}
+
+fn redact_message(msg: &mut NetlinkMessage<GenlMessage<Nl80211Message>>) {
+    match &mut msg.payload {
+        NetlinkPayload::InnerMessage(genl_msg) => {
+            redact_attributes(&mut genl_msg.payload.attributes);
+        }
+        NetlinkPayload::Error(err) => err.header.clear(),
+        NetlinkPayload::Overrun(bytes) => bytes.clear(),
+        _ => (),
+    }
+}
+
+fn redact_raw_message(msg: &mut NetlinkMessage<RawGenlMessage>) {
+    match &mut msg.payload {
+        NetlinkPayload::InnerMessage(raw_genl_msg) => {
+            // Raw bytes cannot be redacted reliably.
+            raw_genl_msg.payload.clear();
+        }
+        NetlinkPayload::Error(err) => err.header.clear(),
+        NetlinkPayload::Overrun(bytes) => bytes.clear(),
+        _ => (),
+    }
+}
+
+fn redact_attributes(attrs: &mut Vec<Nl80211Attr>) {
+    attrs.retain(|attr| !matches!(attr, Nl80211Attr::Other(_)));
+    for attr in attrs {
+        match attr {
+            Nl80211Attr::AuthData(data)
+            | Nl80211Attr::Frame(data)
+            | Nl80211Attr::Pmk(data)
+            | Nl80211Attr::Pmkid(data)
+            | Nl80211Attr::VendorData(data) => data.fill(0),
+            Nl80211Attr::Key(subattrs) => redact_key_attributes(subattrs),
+            Nl80211Attr::RekeyData(subattrs) => {
+                redact_rekey_data(subattrs);
+            }
+            _ => (),
+        }
+    }
+}
+
+fn redact_key_attributes(attrs: &mut Vec<Nl80211KeyAttr>) {
+    attrs.retain(|attr| !matches!(attr, Nl80211KeyAttr::Other(_)));
+    for attr in attrs {
+        match attr {
+            Nl80211KeyAttr::Data(data) | Nl80211KeyAttr::Seq(data) => {
+                data.fill(0);
+            }
+            _ => (),
+        }
+    }
+}
+
+fn redact_rekey_data(attrs: &mut Vec<Nl80211RekeyData>) {
+    attrs.retain(|attr| !matches!(attr, Nl80211RekeyData::Other(_)));
+    for attr in attrs {
+        match attr {
+            Nl80211RekeyData::Kek(data) | Nl80211RekeyData::Kck(data) => {
+                data.fill(0);
+            }
+            _ => (),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use genetlink::RawGenlMessage;
+    use netlink_packet_core::{
+        ErrorMessage, NetlinkHeader, NetlinkMessage, NetlinkPayload,
+    };
+    use netlink_packet_generic::GenlMessage;
+
     use super::Nl80211Error;
+    use crate::{
+        Nl80211Attr, Nl80211Command, Nl80211KeyAttr, Nl80211Message,
+        Nl80211RekeyData,
+    };
 
     #[test]
     fn display_includes_request_failure_message() {
@@ -72,5 +168,108 @@ mod tests {
         let err = Nl80211Error::Bug("invalid reply state".to_string());
 
         assert_eq!("A bug in this crate: invalid reply state", err.to_string());
+    }
+
+    #[test]
+    fn unexpected_message_redacts_secrets() {
+        let msg = Nl80211Message {
+            cmd: Nl80211Command::NewKey,
+            attributes: vec![
+                Nl80211Attr::Key(vec![
+                    Nl80211KeyAttr::Data(vec![0x11; 16]),
+                    Nl80211KeyAttr::Seq(vec![0x22; 6]),
+                ]),
+                Nl80211Attr::RekeyData(vec![
+                    Nl80211RekeyData::Kek(vec![0x33; 16]),
+                    Nl80211RekeyData::Kck(vec![0x44; 16]),
+                ]),
+                Nl80211Attr::AuthData(vec![0x55; 16]),
+                Nl80211Attr::Frame(vec![0x66; 32]),
+                Nl80211Attr::VendorData(vec![0x77; 16]),
+                Nl80211Attr::Pmk(vec![0x88; 32]),
+                Nl80211Attr::Pmkid(vec![0x99; 16]),
+            ],
+        };
+        let err = Nl80211Error::unexpected_message(NetlinkMessage::from(
+            GenlMessage::from_payload(msg),
+        ));
+
+        let Nl80211Error::UnexpectedMessage(msg) = err else {
+            panic!("unexpected error variant")
+        };
+        let NetlinkPayload::InnerMessage(msg) = msg.payload else {
+            panic!("unexpected payload")
+        };
+        for attr in msg.payload.attributes {
+            match attr {
+                Nl80211Attr::Key(attrs) => {
+                    for attr in attrs {
+                        match attr {
+                            Nl80211KeyAttr::Data(data)
+                            | Nl80211KeyAttr::Seq(data) => {
+                                assert!(data.iter().all(|byte| *byte == 0));
+                            }
+                            other => {
+                                panic!("unexpected key attribute {other:?}")
+                            }
+                        }
+                    }
+                }
+                Nl80211Attr::RekeyData(attrs) => {
+                    for attr in attrs {
+                        match attr {
+                            Nl80211RekeyData::Kek(data)
+                            | Nl80211RekeyData::Kck(data) => {
+                                assert!(data.iter().all(|byte| *byte == 0));
+                            }
+                            other => {
+                                panic!("unexpected rekey attribute {other:?}")
+                            }
+                        }
+                    }
+                }
+                Nl80211Attr::AuthData(data)
+                | Nl80211Attr::Frame(data)
+                | Nl80211Attr::VendorData(data)
+                | Nl80211Attr::Pmk(data)
+                | Nl80211Attr::Pmkid(data) => {
+                    assert!(data.iter().all(|byte| *byte == 0));
+                }
+                other => panic!("unexpected attribute {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn netlink_error_drops_echoed_request() {
+        let mut error = ErrorMessage::default();
+        error.header = vec![0xaa; 32];
+
+        let Nl80211Error::NetlinkError(error) =
+            Nl80211Error::from_netlink_error(error)
+        else {
+            panic!("unexpected error variant")
+        };
+
+        assert!(error.header.is_empty());
+    }
+
+    #[test]
+    fn unexpected_raw_message_clears_overrun_data() {
+        let msg = NetlinkMessage::new(
+            NetlinkHeader::default(),
+            NetlinkPayload::<RawGenlMessage>::Overrun(vec![0xaa; 32]),
+        );
+
+        let Nl80211Error::UnexpectedRawMessage(msg) =
+            Nl80211Error::unexpected_raw_message(msg)
+        else {
+            panic!("unexpected error variant")
+        };
+        let NetlinkPayload::Overrun(bytes) = msg.payload else {
+            panic!("unexpected payload")
+        };
+
+        assert!(bytes.is_empty());
     }
 }
