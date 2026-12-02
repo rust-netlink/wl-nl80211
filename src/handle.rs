@@ -14,7 +14,7 @@ use crate::{
     Nl80211Message, Nl80211ScanHandle, Nl80211StartApRequest,
     Nl80211StationAddRequest, Nl80211StationDelRequest, Nl80211StationHandle,
     Nl80211StationSetRequest, Nl80211StopApRequest, Nl80211SurveyHandle,
-    Nl80211WiphyHandle, try_nl80211,
+    Nl80211WiphyHandle,
 };
 
 #[derive(Clone, Debug)]

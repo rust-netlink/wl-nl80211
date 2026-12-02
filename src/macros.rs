@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 
-#[macro_export]
 macro_rules! try_nl80211 {
     ($msg: expr) => {{
         use netlink_packet_core::{NetlinkMessage, NetlinkPayload};
