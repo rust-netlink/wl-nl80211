@@ -5,9 +5,10 @@ use netlink_packet_core::{NetlinkMessage, NetlinkPayload, Nla};
 
 use crate::event_status::{Ieee80211ReasonCode, Ieee80211StatusCode};
 use crate::{
-    ETH_ALEN, Ieee80211AssocRespFrame, Ieee80211AuthFrame, Ieee80211EapolFrame,
-    Ieee80211Frame, Nl80211Attr, Nl80211Command, Nl80211CqmRssiEvent,
-    Nl80211Error, Nl80211Message, Nl80211RekeyData,
+    ETH_ALEN, Ieee80211AkmSuite, Ieee80211AssocRespFrame, Ieee80211AuthFrame,
+    Ieee80211EapolFrame, Ieee80211Frame, Nl80211Attr, Nl80211Command,
+    Nl80211CqmRssiEvent, Nl80211Error, Nl80211ExternalAuthAction,
+    Nl80211Message, Nl80211RekeyData, Nl80211Ssid,
     Nl80211WowlanTriggersSupport, Nl80211WowlanWakeup,
 };
 
@@ -79,6 +80,24 @@ pub struct Nl80211EventRekeyOffload {
     pub replay_ctr: [u8; 8],
 }
 
+/// `NL80211_CMD_EXTERNAL_AUTH` event.
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub struct Nl80211EventExternalAuth {
+    /// Whether userspace should start or abort external authentication.
+    pub action: Option<Nl80211ExternalAuthAction>,
+    /// SSID being authenticated.
+    pub ssid: Option<Nl80211Ssid>,
+    /// BSSID of the peer.
+    pub bssid: Option<[u8; ETH_ALEN]>,
+    /// AKM suites advertised for the authentication.
+    pub akm_suites: Vec<Ieee80211AkmSuite>,
+    /// AP MLD address for Multi-Link Operation.
+    pub mld_address: Option<[u8; ETH_ALEN]>,
+    /// The original message, including attributes this crate does not model.
+    pub message: Nl80211Message,
+}
+
 /// A multicast nl80211 event received from the kernel, e.g. on the `mlme`,
 /// `scan` or `config` groups (see [`crate::new_multicast_connection`]).
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -107,7 +126,7 @@ pub enum Nl80211Event {
     /// `NL80211_CMD_NEW_SCAN_RESULTS` event.
     NewScanResults,
     /// `NL80211_CMD_EXTERNAL_AUTH` event.
-    ExternalAuth,
+    ExternalAuth(Nl80211EventExternalAuth),
     /// `NL80211_CMD_SET_WOWLAN` wake notification.
     WowlanWakeup(Vec<Nl80211WowlanWakeup>),
     /// `NL80211_CMD_NOTIFY_CQM` event.
@@ -115,8 +134,8 @@ pub enum Nl80211Event {
     /// `NL80211_CMD_SET_REKEY_OFFLOAD` notification: the driver/firmware
     /// rekeyed the GTK on its own.
     RekeyOffload(Nl80211EventRekeyOffload),
-    /// Any other command.
-    Unknown(Nl80211Command),
+    /// Any other command, preserving all attributes from the raw message.
+    Unknown(Nl80211Message),
 }
 
 impl Nl80211Event {
@@ -138,7 +157,7 @@ impl Nl80211Event {
                         let nl_msg = genl_msg.payload;
                         match nl_msg.cmd {
                             Nl80211Command::ExternalAuth => {
-                                Ok(Nl80211Event::ExternalAuth)
+                                Ok(parse_external_auth(nl_msg))
                             }
                             Nl80211Command::Connect => {
                                 Ok(parse_connect(&nl_msg))
@@ -149,18 +168,20 @@ impl Nl80211Event {
                                 ))
                             }
                             Nl80211Command::Deauthenticate => {
-                                Ok(attr_frame_reason(&nl_msg)
-                                    .map(Nl80211Event::Deauthenticated)
-                                    .unwrap_or(Nl80211Event::Unknown(
-                                        Nl80211Command::Deauthenticate,
-                                    )))
+                                Ok(match attr_frame_reason(&nl_msg) {
+                                    Some(reason) => {
+                                        Nl80211Event::Deauthenticated(reason)
+                                    }
+                                    None => Nl80211Event::Unknown(nl_msg),
+                                })
                             }
                             Nl80211Command::Disassociate => {
-                                Ok(attr_frame_reason(&nl_msg)
-                                    .map(Nl80211Event::Disassociated)
-                                    .unwrap_or(Nl80211Event::Unknown(
-                                        Nl80211Command::Disassociate,
-                                    )))
+                                Ok(match attr_frame_reason(&nl_msg) {
+                                    Some(reason) => {
+                                        Nl80211Event::Disassociated(reason)
+                                    }
+                                    None => Nl80211Event::Unknown(nl_msg),
+                                })
                             }
                             Nl80211Command::Frame => {
                                 let frame =
@@ -209,24 +230,26 @@ impl Nl80211Event {
                             // itself; without the replay counter there is
                             // nothing to sync, so it stays unmodelled.
                             Nl80211Command::SetRekeyOffload => {
-                                Ok(parse_rekey_offload(&nl_msg)
-                                    .map(Nl80211Event::RekeyOffload)
-                                    .unwrap_or(Nl80211Event::Unknown(
-                                        Nl80211Command::SetRekeyOffload,
-                                    )))
+                                Ok(match parse_rekey_offload(&nl_msg) {
+                                    Some(rekey) => {
+                                        Nl80211Event::RekeyOffload(rekey)
+                                    }
+                                    None => Nl80211Event::Unknown(nl_msg),
+                                })
                             }
                             // The kernel also uses SET_WOWLAN as a wakeup
                             // notification; without the wakeup attribute
                             // (e.g. echoing our own trigger config) it
                             // stays an unmodelled event.
                             Nl80211Command::SetWowlan => {
-                                Ok(attr_wowlan_wakeup(&nl_msg)
-                                    .map(Nl80211Event::WowlanWakeup)
-                                    .unwrap_or(Nl80211Event::Unknown(
-                                        Nl80211Command::SetWowlan,
-                                    )))
+                                Ok(match attr_wowlan_wakeup(&nl_msg) {
+                                    Some(reasons) => {
+                                        Nl80211Event::WowlanWakeup(reasons)
+                                    }
+                                    None => Nl80211Event::Unknown(nl_msg),
+                                })
                             }
-                            other => Ok(Nl80211Event::Unknown(other)),
+                            _ => Ok(Nl80211Event::Unknown(nl_msg)),
                         }
                     }
                     Err(e) => Err(Nl80211Error::from(e)),
@@ -240,6 +263,46 @@ impl Nl80211Event {
             )),
         }
     }
+}
+
+fn parse_external_auth(msg: Nl80211Message) -> Nl80211Event {
+    let action = msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::ExternalAuthAction(action) => Some(*action),
+        _ => None,
+    });
+    let ssid = msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::Ssid(ssid) => Some(ssid.clone()),
+        _ => None,
+    });
+    let bssid = msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::Bssid(bssid) => Some(*bssid),
+        _ => None,
+    });
+    let akm_suites = msg
+        .attributes
+        .iter()
+        .find_map(|attr| match attr {
+            Nl80211Attr::AkmSuites(suites) => Some(suites.clone()),
+            _ => None,
+        })
+        .unwrap_or_default();
+    let mld_address = msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::Other(nla)
+            if nla.kind() == crate::attr::NL80211_ATTR_MLD_ADDR =>
+        {
+            nla.value().try_into().ok()
+        }
+        _ => None,
+    });
+
+    Nl80211Event::ExternalAuth(Nl80211EventExternalAuth {
+        action,
+        ssid,
+        bssid,
+        akm_suites,
+        mld_address,
+        message: msg,
+    })
 }
 
 fn attr_status(msg: &Nl80211Message) -> Ieee80211StatusCode {

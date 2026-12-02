@@ -15,16 +15,16 @@
 
 use genetlink::RawGenlMessage;
 use netlink_packet_core::{
-    ErrorMessage, NetlinkHeader, NetlinkMessage, NetlinkPayload,
+    DefaultNla, ErrorMessage, NetlinkHeader, NetlinkMessage, NetlinkPayload,
 };
 use netlink_packet_generic::GenlMessage;
 
 use crate::Nl80211Attr;
 use crate::{
-    Ieee80211AuthFrame, Ieee80211EapolFrame, Ieee80211Frame,
+    Ieee80211AkmSuite, Ieee80211AuthFrame, Ieee80211EapolFrame, Ieee80211Frame,
     Ieee80211ReasonCode, Ieee80211StatusCode, Nl80211Command, Nl80211Error,
-    Nl80211Event, Nl80211EventRekeyOffload, Nl80211Message, Nl80211RekeyData,
-    Nl80211WowlanWakeup,
+    Nl80211Event, Nl80211EventRekeyOffload, Nl80211ExternalAuthAction,
+    Nl80211Message, Nl80211RekeyData, Nl80211Ssid, Nl80211WowlanWakeup,
 };
 
 // Ieee80211StatusCode: known IEEE 802.11 status codes map to named variants,
@@ -442,10 +442,13 @@ fn test_deauthenticated_without_frame_is_unknown() {
         0x00, 0x00, 0x00, 0x00, 0x27, 0x01, 0x00, 0x00, 0x08, 0x00, 0x01, 0x00,
         0xe2, 0x00, 0x00, 0x00, 0x08, 0x00, 0x03, 0x00, 0x0a, 0x03, 0x00, 0x00,
     ];
-    assert_eq!(
-        Nl80211Event::Unknown(Nl80211Command::Deauthenticate),
-        parse_event(&raw).expect("parse event")
-    );
+    match parse_event(&raw).expect("parse event") {
+        Nl80211Event::Unknown(message) => {
+            assert_eq!(Nl80211Command::Deauthenticate, message.cmd);
+            assert_eq!(2, message.attributes.len());
+        }
+        other => panic!("unexpected event: {other:?}"),
+    }
 }
 
 // NL80211_CMD_SET_WOWLAN (74) wake notification in the shape emitted by
@@ -515,10 +518,13 @@ fn test_set_wowlan_without_triggers_is_unknown() {
         0x00, 0x00, 0x00, 0x00, 0x4a, 0x01, 0x00, 0x00, 0x08, 0x00, 0x01, 0x00,
         0x12, 0x00, 0x00, 0x00, 0x08, 0x00, 0x03, 0x00, 0xd3, 0x01, 0x00, 0x00,
     ];
-    assert_eq!(
-        Nl80211Event::Unknown(Nl80211Command::SetWowlan),
-        parse_event(&raw).expect("parse event")
-    );
+    match parse_event(&raw).expect("parse event") {
+        Nl80211Event::Unknown(message) => {
+            assert_eq!(Nl80211Command::SetWowlan, message.cmd);
+            assert_eq!(2, message.attributes.len());
+        }
+        other => panic!("unexpected event: {other:?}"),
+    }
 }
 
 // NL80211_CMD_FRAME event: a probe request received by hostapd while the
@@ -696,10 +702,43 @@ fn test_captured_unknown_event() {
         0x0c, 0x00, 0x58, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x04, 0x00, 0x5c, 0x00,
     ];
-    assert_eq!(
-        Nl80211Event::Unknown(Nl80211Command::FrameTxStatus),
-        parse_event(&raw).expect("parse event")
-    );
+    match parse_event(&raw).expect("parse event") {
+        Nl80211Event::Unknown(message) => {
+            assert_eq!(Nl80211Command::FrameTxStatus, message.cmd);
+            assert_eq!(6, message.attributes.len());
+        }
+        other => panic!("unexpected event: {other:?}"),
+    }
+}
+
+#[test]
+fn test_external_auth_event_retains_typed_and_raw_data() {
+    let ssid = Nl80211Ssid::from("Test-WIFI");
+    let bssid = [0x02, 0x00, 0x00, 0x00, 0x01, 0x00];
+    let mld_address = [0x02, 0x00, 0x00, 0x00, 0x02, 0x00];
+    let message = Nl80211Message {
+        cmd: Nl80211Command::ExternalAuth,
+        attributes: vec![
+            Nl80211Attr::ExternalAuthAction(Nl80211ExternalAuthAction::Start),
+            Nl80211Attr::Ssid(ssid.clone()),
+            Nl80211Attr::Bssid(bssid),
+            Nl80211Attr::AkmSuites(vec![Ieee80211AkmSuite::Sae]),
+            Nl80211Attr::Other(DefaultNla::new(314, mld_address.to_vec())),
+        ],
+    };
+
+    match Nl80211Event::parse(wrap_event(message.clone())).expect("parse event")
+    {
+        Nl80211Event::ExternalAuth(event) => {
+            assert_eq!(Some(Nl80211ExternalAuthAction::Start), event.action);
+            assert_eq!(Some(ssid), event.ssid);
+            assert_eq!(Some(bssid), event.bssid);
+            assert_eq!(vec![Ieee80211AkmSuite::Sae], event.akm_suites);
+            assert_eq!(Some(mld_address), event.mld_address);
+            assert_eq!(message, event.message);
+        }
+        other => panic!("unexpected event: {other:?}"),
+    }
 }
 
 /// Wrap an `Nl80211Message` the way the kernel sends it: a genl header
@@ -753,8 +792,9 @@ fn test_rekey_offload_without_replay_counter() {
             Nl80211Attr::Mac([0x02, 0x00, 0x00, 0x00, 0x01, 0x00]),
         ],
     };
+    let expected = msg.clone();
     assert_eq!(
-        Nl80211Event::Unknown(Nl80211Command::SetRekeyOffload),
+        Nl80211Event::Unknown(expected),
         Nl80211Event::parse(wrap_event(msg)).expect("parse event")
     );
 
@@ -767,8 +807,9 @@ fn test_rekey_offload_without_replay_counter() {
             ])]),
         ],
     };
+    let expected = msg.clone();
     assert_eq!(
-        Nl80211Event::Unknown(Nl80211Command::SetRekeyOffload),
+        Nl80211Event::Unknown(expected),
         Nl80211Event::parse(wrap_event(msg)).expect("parse event")
     );
 
@@ -777,8 +818,9 @@ fn test_rekey_offload_without_replay_counter() {
         cmd: Nl80211Command::SetRekeyOffload,
         attributes: vec![Nl80211Attr::IfIndex(7)],
     };
+    let expected = msg.clone();
     assert_eq!(
-        Nl80211Event::Unknown(Nl80211Command::SetRekeyOffload),
+        Nl80211Event::Unknown(expected),
         Nl80211Event::parse(wrap_event(msg)).expect("parse event")
     );
 }
