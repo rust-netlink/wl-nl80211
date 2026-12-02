@@ -65,6 +65,7 @@ const NL80211_STA_INFO_CONNECTED_TO_AS: u16 = 43;
 /// These attribute types are used with [`Nl80211Attr::StationInfo`]
 /// when getting information about a station.
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211StationInfo {
     /// Time since last activity (msecs)
     InactiveTime(u32),
@@ -638,6 +639,7 @@ const NL80211_PLINK_BLOCKED: u8 = 6;
 
 /// State of a mesh peer link finite state machine
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[non_exhaustive]
 pub enum Nl80211PeerLinkState {
     /// Initial state, considered the implicit state of non existent mesh peer
     /// links
@@ -699,6 +701,7 @@ const NL80211_STA_BSS_PARAM_BEACON_INTERVAL: u16 = 5;
 /// These attribute types are used with [`Nl80211StationInfo::BssParam`]
 /// when getting information about the bitrate of a station.
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211StationBssParam {
     CtsProtection,
     ShortPreamble,
@@ -831,6 +834,7 @@ const NL80211_MESH_POWER_LIGHT_SLEEP: u32 = 2;
 const NL80211_MESH_POWER_DEEP_SLEEP: u32 = 3;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[non_exhaustive]
 pub enum Nl80211MeshPowerMode {
     Unknown,
     Active,

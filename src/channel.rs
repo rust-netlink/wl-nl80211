@@ -16,6 +16,7 @@ const NL80211_CHAN_WIDTH_16: u32 = 12;
 const NL80211_CHAN_WIDTH_320: u32 = 13;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[non_exhaustive]
 pub enum Nl80211ChannelWidth {
     NoHt20,
     Mhz80Plus80,

@@ -85,6 +85,7 @@ const NL80211_BAND_S1GHZ: u16 = 4;
 const NL80211_BAND_LC: u16 = 5;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[non_exhaustive]
 pub enum Nl80211BandType {
     Band2GHz,
     Band5GHz,
@@ -174,6 +175,7 @@ const NL80211_BAND_ATTR_EDMG_BW_CONFIG: u16 = 11;
 // const NL80211_BAND_ATTR_S1G_CAPA: u16 = 13;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211BandInfo {
     /// Supported frequencies in this band.
     Freqs(Vec<Nl80211Frequency>),
@@ -615,6 +617,7 @@ const NL80211_FREQUENCY_ATTR_NO_6GHZ_AFC_CLIENT: u16 = 31;
 const NL80211_FREQUENCY_ATTR_CAN_MONITOR: u16 = 32;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211FrequencyInfo {
     /// Frequency in MHz
     Freq(u32),
@@ -964,6 +967,7 @@ const NL80211_BITRATE_ATTR_RATE: u16 = 1;
 const NL80211_BITRATE_ATTR_2GHZ_SHORTPREAMBLE: u16 = 2;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211Rate {
     /// Bitrate in units of 100 kbps.
     Rate(u32),
@@ -1020,6 +1024,7 @@ const NL80211_DFS_AVAILABLE: u32 = 2;
 
 /// DFS states for channels
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[non_exhaustive]
 pub enum Nl80211DfsState {
     /// The channel can be used, but channel availability check (CAC) must be
     /// performed before using it for AP or IBSS.
@@ -1124,6 +1129,7 @@ const NL80211_WMMR_TXOP: u16 = 4;
 
 /// DFS states for channels
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211WmmRule {
     /// Minimum contention window slot
     CwMin(u16),

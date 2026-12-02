@@ -37,6 +37,7 @@ const NL80211_RATE_INFO_8_MHZ_WIDTH: u16 = 28;
 const NL80211_RATE_INFO_16_MHZ_WIDTH: u16 = 29;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211RateInfo {
     /// Total bitrate, 100kb/s
     Bitrate(u16),
@@ -274,6 +275,7 @@ const NL80211_RATE_INFO_HE_GI_1_6: u8 = 1;
 const NL80211_RATE_INFO_HE_GI_3_2: u8 = 2;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[non_exhaustive]
 pub enum Nl80211HeGi {
     /// 0.8 usec
     Usec0_8,
@@ -316,6 +318,7 @@ const NL80211_RATE_INFO_HE_RU_ALLOC_996: u8 = 5;
 const NL80211_RATE_INFO_HE_RU_ALLOC_2X996: u8 = 6;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[non_exhaustive]
 pub enum Nl80211HeRuAllocation {
     Tone(u32),
     Tone2x996,
@@ -372,6 +375,7 @@ const NL80211_RATE_INFO_EHT_GI_1_6: u8 = 1;
 const NL80211_RATE_INFO_EHT_GI_3_2: u8 = 2;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[non_exhaustive]
 pub enum Nl80211EhtGi {
     /// 0.8 usec
     Usec0_8,
@@ -424,6 +428,7 @@ const NL80211_RATE_INFO_EHT_RU_ALLOC_4X996: u8 = 15;
 
 /// EHT RU allocation values
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[non_exhaustive]
 pub enum Nl80211EhtRuAllocation {
     Tone(u32),
     Tone52Plus26,

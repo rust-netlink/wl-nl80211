@@ -163,6 +163,7 @@ impl Emitable for Ieee80211EhtMcsNssSuppMoreThan20Mhz {
 // Kernel data type: `struct ieee80211_eht_mcs_nss_supp`
 ///  EHT max supported NSS per MCS
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Ieee80211EhtMcsNssSupp {
     Only20Mhz(Ieee80211EhtMcsNssSuppOnly20Mhz),
     MoreThan20Mhz(Ieee80211EhtMcsNssSuppMoreThan20Mhz),

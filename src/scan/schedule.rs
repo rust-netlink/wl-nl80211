@@ -169,6 +169,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for Nl80211SchedScanMatch {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Nl80211SchedScanMatchAttr {
     /// SSID to be used for matching. Cannot be used with
     /// [Nl80211SchedScanMatchAttr::Bssid].
@@ -272,6 +273,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for Nl80211SchedScanPlan {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Nl80211SchedScanPlanAttr {
     /// Interval between scan iterations in seconds.
     Interval(u32),

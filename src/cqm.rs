@@ -57,6 +57,7 @@ const NL80211_ATTR_CQM_RSSI_LEVEL: u16 = 9;
 /// RSSI threshold crossing direction of a `NL80211_CMD_NOTIFY_CQM` event
 /// (enum nl80211_cqm_rssi_threshold_event).
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[non_exhaustive]
 pub enum Nl80211CqmRssiThresholdEvent {
     /// The RSSI level is lower than the configured threshold.
     Low,
@@ -106,6 +107,7 @@ pub struct Nl80211CqmRssiEvent {
 /// Sub-attribute of the nested `NL80211_ATTR_CQM` attribute
 /// (`NL80211_CMD_SET_CQM` / `NL80211_CMD_NOTIFY_CQM`).
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211CqmAttr {
     /// `NL80211_ATTR_CQM_RSSI_THOLD`: RSSI threshold in dBm. The kernel
     /// reports a `NL80211_CMD_NOTIFY_CQM` event when the measured RSSI
