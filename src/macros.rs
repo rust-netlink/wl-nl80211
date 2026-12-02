@@ -12,10 +12,10 @@ macro_rules! try_nl80211 {
                 match payload {
                     NetlinkPayload::InnerMessage(msg) => msg,
                     NetlinkPayload::Error(err) => {
-                        return Err(Nl80211Error::NetlinkError(err));
+                        return Err(Nl80211Error::from_netlink_error(err));
                     }
                     _ => {
-                        return Err(Nl80211Error::UnexpectedMessage(
+                        return Err(Nl80211Error::unexpected_message(
                             NetlinkMessage::new(header, payload),
                         ));
                     }
