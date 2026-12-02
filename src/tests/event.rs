@@ -380,16 +380,20 @@ fn test_captured_connect_result_event() {
     }
 }
 
-// A failed `NL80211_CMD_CONNECT` carries `NL80211_ATTR_TIMED_OUT` and,
-// when the driver supplies it, `NL80211_ATTR_TIMEOUT_REASON`.
+// Synthetic counterpart for a FullMAC CONNECT failure. A real event may
+// include request and response IEs even when it carries a timeout reason.
 #[test]
-fn test_connect_result_timeout_details() {
+fn test_synthetic_connect_result_timeout_with_ies() {
+    let req_ie = vec![0x00, 0x03, b'T', b'E', b'S', 0x30, 0x02, 0x01, 0x00];
+    let resp_ie = vec![0x01, 0x02, 0x82, 0x84];
     let message = Nl80211Message {
         cmd: Nl80211Command::Connect,
         attributes: vec![
             Nl80211Attr::StatusCode(Ieee80211StatusCode::UnspecifiedFailure),
             Nl80211Attr::TimedOut,
             Nl80211Attr::TimeoutReason(3),
+            Nl80211Attr::ReqIe(req_ie.clone()),
+            Nl80211Attr::RespIe(resp_ie.clone()),
         ],
     };
 
@@ -398,6 +402,8 @@ fn test_connect_result_timeout_details() {
             assert_eq!(Ieee80211StatusCode::UnspecifiedFailure, event.status);
             assert!(event.timed_out);
             assert_eq!(Some(3), event.timeout_reason);
+            assert_eq!(Some(req_ie), event.req_ie);
+            assert_eq!(Some(resp_ie), event.resp_ie);
         }
         other => panic!("unexpected event: {other:?}"),
     }
@@ -736,33 +742,42 @@ fn test_captured_unknown_event() {
     }
 }
 
+// Synthetic EXTERNAL_AUTH events cover both actions. This validates the
+// event model without asserting a specific real firmware wire encoding.
 #[test]
-fn test_external_auth_event_retains_typed_and_raw_data() {
+fn test_synthetic_external_auth_event_retains_typed_and_raw_data() {
     let ssid = Nl80211Ssid::from("Test-WIFI");
     let bssid = [0x02, 0x00, 0x00, 0x00, 0x01, 0x00];
     let mld_address = [0x02, 0x00, 0x00, 0x00, 0x02, 0x00];
-    let message = Nl80211Message {
-        cmd: Nl80211Command::ExternalAuth,
-        attributes: vec![
-            Nl80211Attr::ExternalAuthAction(Nl80211ExternalAuthAction::Start),
-            Nl80211Attr::Ssid(ssid.clone()),
-            Nl80211Attr::Bssid(bssid),
-            Nl80211Attr::AkmSuites(vec![Ieee80211AkmSuite::Sae]),
-            Nl80211Attr::Other(DefaultNla::new(314, mld_address.to_vec())),
-        ],
-    };
 
-    match Nl80211Event::parse(wrap_event(message.clone())).expect("parse event")
-    {
-        Nl80211Event::ExternalAuth(event) => {
-            assert_eq!(Some(Nl80211ExternalAuthAction::Start), event.action);
-            assert_eq!(Some(ssid), event.ssid);
-            assert_eq!(Some(bssid), event.bssid);
-            assert_eq!(vec![Ieee80211AkmSuite::Sae], event.akm_suites);
-            assert_eq!(Some(mld_address), event.mld_address);
-            assert_eq!(message, event.message);
+    for action in [
+        Nl80211ExternalAuthAction::Start,
+        Nl80211ExternalAuthAction::Abort,
+    ] {
+        let message = Nl80211Message {
+            cmd: Nl80211Command::ExternalAuth,
+            attributes: vec![
+                Nl80211Attr::ExternalAuthAction(action),
+                Nl80211Attr::Ssid(ssid.clone()),
+                Nl80211Attr::Bssid(bssid),
+                Nl80211Attr::AkmSuites(vec![Ieee80211AkmSuite::Sae]),
+                Nl80211Attr::Other(DefaultNla::new(314, mld_address.to_vec())),
+            ],
+        };
+
+        match Nl80211Event::parse(wrap_event(message.clone()))
+            .expect("parse event")
+        {
+            Nl80211Event::ExternalAuth(event) => {
+                assert_eq!(Some(action), event.action);
+                assert_eq!(Some(ssid.clone()), event.ssid);
+                assert_eq!(Some(bssid), event.bssid);
+                assert_eq!(vec![Ieee80211AkmSuite::Sae], event.akm_suites);
+                assert_eq!(Some(mld_address), event.mld_address);
+                assert_eq!(message, event.message);
+            }
+            other => panic!("unexpected event for {action:?}: {other:?}"),
         }
-        other => panic!("unexpected event: {other:?}"),
     }
 }
 
