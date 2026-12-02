@@ -6,16 +6,22 @@
 // value), padded to the netlink 4-byte alignment, taken from the
 // `NL80211_CMD_AUTHENTICATE` / `NL80211_CMD_ASSOCIATE` messages. They validate
 // our parsing and emitting against what the kernel and userspace exchange.
+//
+// One full `NL80211_CMD_CONNECT` message was captured from a FullMAC device.
+// Environment-specific interface, BSSID, and SSID values are normalized.
 
 use netlink_packet_core::{
     Emitable, EthernetProtocol, Nla, NlaBuffer, Parseable,
+    ParseableParametrized,
 };
+use netlink_packet_generic::GenlHeader;
 
 use crate::{
     Ieee80211AkmSuite, Ieee80211CipherSuite, Ieee80211Element,
     Ieee80211ElementRsn, Ieee80211Elements, Ieee80211RsnCapabilities,
-    Ieee80211StatusCode, Nl80211Attr, Nl80211AuthType, Nl80211Connect,
-    Nl80211ExternalAuth, Nl80211Ssid, Nl80211UseMfp, Nl80211WpaVersions,
+    Ieee80211StatusCode, Nl80211Attr, Nl80211AuthType, Nl80211Command,
+    Nl80211Connect, Nl80211ExternalAuth, Nl80211Message, Nl80211Ssid,
+    Nl80211UseMfp, Nl80211WpaVersions,
 };
 
 // NL80211_ATTR_AUTH_TYPE = NL80211_AUTHTYPE_SAE (from CMD_AUTHENTICATE).
@@ -256,6 +262,95 @@ fn test_captured_frame() {
     let mut buf = Vec::new();
     expected.emit(&mut buf).unwrap();
     assert_eq!(buf, raw);
+}
+
+// Captured FullMAC `NL80211_CMD_CONNECT` request with environment-specific
+// values normalized. Selector 00-0f-ac:24 is called SAE-EXT-KEY by
+// wpa_supplicant; this crate currently names it `SaeGroupDependentHash`.
+#[test]
+fn test_captured_fullmac_connect_sae_ext_key_request() {
+    let raw = vec![
+        0x2e, 0x00, 0x00, 0x00, 0x08, 0x00, 0x03, 0x00, 0x02, 0x00, 0x00, 0x00,
+        0x04, 0x00, 0xcc, 0x00, 0x0a, 0x00, 0x06, 0x00, 0x02, 0x00, 0x00, 0x00,
+        0x01, 0x00, 0x00, 0x00, 0x0a, 0x00, 0xc8, 0x00, 0x02, 0x00, 0x00, 0x00,
+        0x01, 0x00, 0x00, 0x00, 0x08, 0x00, 0x26, 0x00, 0x6c, 0x09, 0x00, 0x00,
+        0x08, 0x00, 0xc9, 0x00, 0x6c, 0x09, 0x00, 0x00, 0x13, 0x00, 0x34, 0x00,
+        0x66, 0x75, 0x6c, 0x6c, 0x6d, 0x61, 0x63, 0x2d, 0x74, 0x65, 0x73, 0x74,
+        0x2d, 0x30, 0x31, 0x00, 0x2e, 0x00, 0x2a, 0x00, 0x30, 0x1a, 0x01, 0x00,
+        0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00,
+        0x00, 0x0f, 0xac, 0x18, 0xcc, 0x00, 0x00, 0x00, 0x00, 0x0f, 0xac, 0x06,
+        0x7f, 0x04, 0x00, 0x00, 0x0a, 0x02, 0x3b, 0x03, 0x51, 0x51, 0x52, 0xf4,
+        0x01, 0x20, 0x00, 0x00, 0x08, 0x00, 0x4b, 0x00, 0x04, 0x00, 0x00, 0x00,
+        0x08, 0x00, 0x49, 0x00, 0x04, 0xac, 0x0f, 0x00, 0x08, 0x00, 0x4a, 0x00,
+        0x04, 0xac, 0x0f, 0x00, 0x08, 0x00, 0x4c, 0x00, 0x18, 0xac, 0x0f, 0x00,
+        0x04, 0x00, 0x44, 0x00, 0x06, 0x00, 0x66, 0x00, 0x8e, 0x88, 0x00, 0x00,
+        0x04, 0x00, 0x05, 0x01, 0x04, 0x00, 0x3b, 0x01, 0x08, 0x00, 0x42, 0x00,
+        0x01, 0x00, 0x00, 0x00, 0x05, 0x00, 0x2a, 0x01, 0x03, 0x00, 0x00, 0x00,
+        0x08, 0x00, 0x35, 0x00, 0x04, 0x00, 0x00, 0x00, 0x04, 0x00, 0x46, 0x00,
+        0x04, 0x00, 0xcc, 0x00,
+    ];
+    let header = GenlHeader::parse(&raw[..4]).unwrap();
+    let message = Nl80211Message::parse_with_param(&raw[4..], header).unwrap();
+
+    assert_eq!(Nl80211Command::Connect, message.cmd);
+    assert_eq!(21, message.attributes.len());
+    assert!(message.attributes.contains(&Nl80211Attr::IfIndex(2)));
+    assert!(
+        message
+            .attributes
+            .contains(&Nl80211Attr::Mac([0x02, 0x00, 0x00, 0x00, 0x01, 0x00,]))
+    );
+    assert!(message.attributes.contains(&Nl80211Attr::WiphyFreq(2412)));
+    assert!(
+        message
+            .attributes
+            .contains(&Nl80211Attr::Ssid(Nl80211Ssid::from("fullmac-test-01")))
+    );
+    assert!(
+        message
+            .attributes
+            .contains(&Nl80211Attr::AuthType(Nl80211AuthType::Sae))
+    );
+    assert!(
+        message
+            .attributes
+            .contains(&Nl80211Attr::WpaVersions(Nl80211WpaVersions::WPA3))
+    );
+    assert!(
+        message
+            .attributes
+            .contains(&Nl80211Attr::CiphersPairwise(vec![
+                Ieee80211CipherSuite::Ccmp128
+            ],))
+    );
+    assert!(
+        message.attributes.contains(&Nl80211Attr::CipherGroup(
+            Ieee80211CipherSuite::Ccmp128,
+        ))
+    );
+    assert!(message.attributes.contains(&Nl80211Attr::AkmSuites(vec![
+        Ieee80211AkmSuite::SaeGroupDependentHash,
+    ])));
+    assert!(
+        message
+            .attributes
+            .contains(&Nl80211Attr::UseMfp(Nl80211UseMfp::Required,))
+    );
+    assert!(message.attributes.contains(&Nl80211Attr::Privacy));
+    assert!(message.attributes.contains(&Nl80211Attr::ControlPort));
+    assert!(
+        message
+            .attributes
+            .contains(&Nl80211Attr::ControlPortEthertype(
+                EthernetProtocol::Pae
+            ))
+    );
+    assert!(
+        message
+            .attributes
+            .contains(&Nl80211Attr::ExternalAuthSupport)
+    );
+    assert!(message.attributes.contains(&Nl80211Attr::SocketOwner));
 }
 
 // `Nl80211ExternalAuth::pmkid()` adds the optional PMKID used to cache a
