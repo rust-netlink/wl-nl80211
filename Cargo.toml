@@ -33,7 +33,7 @@ netlink-packet-core = { version = "1.0.0-rc2" }
 netlink-packet-generic = "1.0.0-rc2"
 netlink-proto = { default-features = false, version = "1.0.0-rc2" }
 netlink-sys = { version = "1.0.0-rc2" }
-zerocopy = { version = "0.8", features = ["derive"] }
+zerocopy = { version = "0.8.66", features = ["derive"] }
 
 [dev-dependencies]
 env_logger = { version = "0.11.0", default-features = false }
