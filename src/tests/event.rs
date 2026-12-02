@@ -14,14 +14,16 @@
 // produces the expected typed event.
 
 use genetlink::RawGenlMessage;
-use netlink_packet_core::{NetlinkHeader, NetlinkMessage, NetlinkPayload};
+use netlink_packet_core::{
+    ErrorMessage, NetlinkHeader, NetlinkMessage, NetlinkPayload,
+};
 use netlink_packet_generic::GenlMessage;
 
 use crate::Nl80211Attr;
 use crate::{
     Ieee80211AuthFrame, Ieee80211EapolFrame, Ieee80211Frame,
-    Ieee80211ReasonCode, Ieee80211StatusCode, Nl80211Command, Nl80211Event,
-    Nl80211EventRekeyOffload, Nl80211Message, Nl80211RekeyData,
+    Ieee80211ReasonCode, Ieee80211StatusCode, Nl80211Command, Nl80211Error,
+    Nl80211Event, Nl80211EventRekeyOffload, Nl80211Message, Nl80211RekeyData,
     Nl80211WowlanWakeup,
 };
 
@@ -42,6 +44,19 @@ fn test_event_status_conversion() {
         Ieee80211StatusCode::Other(1234),
         Ieee80211StatusCode::from(1234)
     );
+}
+
+#[test]
+fn event_parse_returns_netlink_errors() {
+    let msg = NetlinkMessage::new(
+        NetlinkHeader::default(),
+        NetlinkPayload::Error(ErrorMessage::default()),
+    );
+
+    assert!(matches!(
+        Nl80211Event::parse(msg),
+        Err(Nl80211Error::NetlinkError(_))
+    ));
 }
 
 // Display / FromStr: lowercase snake_case names round-trip; unknown strings
@@ -179,7 +194,7 @@ fn test_parse_auth_frame_too_short() {
     assert!(crate::Ieee80211AuthFrame::parse(&[0u8; 10]).is_err());
 }
 
-fn parse_event(raw: &[u8]) -> Option<Nl80211Event> {
+fn parse_event(raw: &[u8]) -> Result<Nl80211Event, crate::Nl80211Error> {
     let msg = NetlinkMessage::<RawGenlMessage>::deserialize(raw).unwrap();
     Nl80211Event::parse(msg)
 }

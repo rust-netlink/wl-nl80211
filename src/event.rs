@@ -7,8 +7,8 @@ use crate::event_status::{Ieee80211ReasonCode, Ieee80211StatusCode};
 use crate::{
     ETH_ALEN, Ieee80211AssocRespFrame, Ieee80211AuthFrame, Ieee80211EapolFrame,
     Ieee80211Frame, Nl80211Attr, Nl80211Command, Nl80211CqmRssiEvent,
-    Nl80211Message, Nl80211RekeyData, Nl80211WowlanTriggersSupport,
-    Nl80211WowlanWakeup,
+    Nl80211Error, Nl80211Message, Nl80211RekeyData,
+    Nl80211WowlanTriggersSupport, Nl80211WowlanWakeup,
 };
 
 /// `NL80211_CMD_AUTHENTICATE` event.
@@ -125,10 +125,12 @@ impl Nl80211Event {
     ///
     /// The `NetlinkMessage<RawGenlMessage>` values come from the
     /// `UnboundedReceiver` returned by [`crate::new_multicast_connection`].
-    /// Returns `None` when the message is a netlink error or cannot be
+    /// Returns an error when the message is a netlink error or cannot be
     /// parsed as an nl80211 message.
-    pub fn parse(msg: NetlinkMessage<RawGenlMessage>) -> Option<Nl80211Event> {
-        let (_header, payload) = msg.into_parts();
+    pub fn parse(
+        msg: NetlinkMessage<RawGenlMessage>,
+    ) -> Result<Nl80211Event, Nl80211Error> {
+        let (header, payload) = msg.into_parts();
         match payload {
             NetlinkPayload::InnerMessage(raw_genlmsg) => {
                 match raw_genlmsg.parse_into_genlmsg::<Nl80211Message>() {
@@ -136,67 +138,80 @@ impl Nl80211Event {
                         let nl_msg = genl_msg.payload;
                         match nl_msg.cmd {
                             Nl80211Command::ExternalAuth => {
-                                Some(Nl80211Event::ExternalAuth)
+                                Ok(Nl80211Event::ExternalAuth)
                             }
                             Nl80211Command::Connect => {
-                                Some(parse_connect(&nl_msg))
+                                Ok(parse_connect(&nl_msg))
                             }
                             Nl80211Command::Disconnect => {
-                                Some(Nl80211Event::Disconnect(
+                                Ok(Nl80211Event::Disconnect(
                                     attr_reason(&nl_msg).into(),
                                 ))
                             }
                             Nl80211Command::Deauthenticate => {
-                                attr_frame_reason(&nl_msg)
+                                Ok(attr_frame_reason(&nl_msg)
                                     .map(Nl80211Event::Deauthenticated)
-                                    .or(Some(Nl80211Event::Unknown(
+                                    .unwrap_or(Nl80211Event::Unknown(
                                         Nl80211Command::Deauthenticate,
                                     )))
                             }
                             Nl80211Command::Disassociate => {
-                                attr_frame_reason(&nl_msg)
+                                Ok(attr_frame_reason(&nl_msg)
                                     .map(Nl80211Event::Disassociated)
-                                    .or(Some(Nl80211Event::Unknown(
+                                    .unwrap_or(Nl80211Event::Unknown(
                                         Nl80211Command::Disassociate,
                                     )))
                             }
-                            Nl80211Command::Frame => attr_frame(&nl_msg)
-                                .and_then(|frame| {
-                                    Ieee80211Frame::parse(&frame).ok()
-                                })
-                                .map(Nl80211Event::Frame),
+                            Nl80211Command::Frame => {
+                                let frame =
+                                    attr_frame(&nl_msg).ok_or_else(|| {
+                                        Nl80211Error::DecodeFailed(
+                                            "NL80211_CMD_FRAME event has no \
+                                         NL80211_ATTR_FRAME"
+                                                .into(),
+                                        )
+                                    })?;
+                                Ok(Nl80211Event::Frame(
+                                    Ieee80211Frame::parse(&frame)
+                                        .map_err(Nl80211Error::DecodeFailed)?,
+                                ))
+                            }
                             Nl80211Command::PortAuthorized => {
-                                Some(Nl80211Event::PortAuthorized)
+                                Ok(Nl80211Event::PortAuthorized)
                             }
                             Nl80211Command::TriggerScan => {
-                                Some(Nl80211Event::ScanStart)
+                                Ok(Nl80211Event::ScanStart)
                             }
                             Nl80211Command::NewScanResults => {
-                                Some(Nl80211Event::NewScanResults)
+                                Ok(Nl80211Event::NewScanResults)
                             }
                             Nl80211Command::Authenticate => {
-                                Some(parse_authenticate(&nl_msg))
+                                Ok(parse_authenticate(&nl_msg))
                             }
                             Nl80211Command::Associate => {
-                                Some(parse_associate(&nl_msg))
+                                Ok(parse_associate(&nl_msg))
                             }
                             Nl80211Command::ControlPortFrame => {
-                                attr_frame(&nl_msg).map(|frame| {
-                                    Nl80211Event::ControlPortFrame(
-                                        Ieee80211EapolFrame::parse(&frame),
+                                let frame =
+                                    attr_frame(&nl_msg).ok_or_else(|| {
+                                        Nl80211Error::DecodeFailed(
+                                        "NL80211_CMD_CONTROL_PORT_FRAME event \
+                                         has no NL80211_ATTR_FRAME"
+                                            .into(),
                                     )
-                                })
+                                    })?;
+                                Ok(Nl80211Event::ControlPortFrame(
+                                    Ieee80211EapolFrame::parse(&frame),
+                                ))
                             }
-                            Nl80211Command::NotifyCqm => {
-                                Some(parse_cqm(&nl_msg))
-                            }
+                            Nl80211Command::NotifyCqm => Ok(parse_cqm(&nl_msg)),
                             // The driver reports a GTK rekey it performed
                             // itself; without the replay counter there is
                             // nothing to sync, so it stays unmodelled.
                             Nl80211Command::SetRekeyOffload => {
-                                parse_rekey_offload(&nl_msg)
+                                Ok(parse_rekey_offload(&nl_msg)
                                     .map(Nl80211Event::RekeyOffload)
-                                    .or(Some(Nl80211Event::Unknown(
+                                    .unwrap_or(Nl80211Event::Unknown(
                                         Nl80211Command::SetRekeyOffload,
                                     )))
                             }
@@ -205,26 +220,22 @@ impl Nl80211Event {
                             // (e.g. echoing our own trigger config) it
                             // stays an unmodelled event.
                             Nl80211Command::SetWowlan => {
-                                attr_wowlan_wakeup(&nl_msg)
+                                Ok(attr_wowlan_wakeup(&nl_msg)
                                     .map(Nl80211Event::WowlanWakeup)
-                                    .or(Some(Nl80211Event::Unknown(
+                                    .unwrap_or(Nl80211Event::Unknown(
                                         Nl80211Command::SetWowlan,
                                     )))
                             }
-                            other => Some(Nl80211Event::Unknown(other)),
+                            other => Ok(Nl80211Event::Unknown(other)),
                         }
                     }
-                    Err(e) => {
-                        log::warn!("Failed to parse nl80211 event: {e}");
-                        None
-                    }
+                    Err(e) => Err(Nl80211Error::from(e)),
                 }
             }
-            NetlinkPayload::Error(err) => {
-                log::warn!("Netlink error event: {err:?}");
-                None
-            }
-            _ => None,
+            NetlinkPayload::Error(err) => Err(Nl80211Error::NetlinkError(err)),
+            payload => Err(Nl80211Error::UnexpectedRawMessage(
+                NetlinkMessage::new(header, payload),
+            )),
         }
     }
 }

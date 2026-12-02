@@ -165,7 +165,7 @@ fn parse_request(raw: &[u8]) -> Nl80211Message {
     }
 }
 
-fn parse_event(raw: &[u8]) -> Option<Nl80211Event> {
+fn parse_event(raw: &[u8]) -> Result<Nl80211Event, crate::Nl80211Error> {
     let msg =
         NetlinkMessage::<RawGenlMessage>::deserialize(raw).expect("event");
     Nl80211Event::parse(msg)
