@@ -11,6 +11,7 @@ mod disconnect;
 mod eapol;
 mod element;
 mod event;
+mod feature;
 mod kde;
 mod key;
 mod public_api;
