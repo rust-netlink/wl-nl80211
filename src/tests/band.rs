@@ -4,8 +4,31 @@ use netlink_packet_core::{Nla, NlaBuffer, Parseable};
 
 use crate::{
     Ieee80211OperatingClass, Nl80211BandIftypeAttr, Nl80211BandInfo,
-    Nl80211IfType,
+    Nl80211InterfaceType,
 };
+
+#[test]
+fn interface_type_values_match_kernel() {
+    assert_eq!(13, u32::from(Nl80211InterfaceType::NanData));
+    assert_eq!(14, u32::from(Nl80211InterfaceType::Pd));
+    assert_eq!(
+        Nl80211InterfaceType::NanData,
+        Nl80211InterfaceType::from(13)
+    );
+    assert_eq!(Nl80211InterfaceType::Pd, Nl80211InterfaceType::from(14));
+}
+
+#[test]
+fn nested_interface_type_is_a_zero_length_flag() {
+    let mut raw = Vec::new();
+    Nl80211InterfaceType::Station.emit(&mut raw).unwrap();
+
+    assert_eq!(4, raw.len());
+    assert_eq!(
+        u16::from_ne_bytes([raw[2], raw[3]]),
+        u32::from(Nl80211InterfaceType::Station) as u16
+    );
+}
 
 // Captured NL80211_BAND_ATTR_IFTYPE_DATA for the 5 GHz band of an Intel AX
 // card from https://github.com/rust-netlink/wl-nl80211/issues/112.
@@ -37,15 +60,15 @@ fn parse_band_iftype_data_array() {
     assert_eq!(
         entries[0].attributes[0],
         Nl80211BandIftypeAttr::IfTypes(vec![
-            Nl80211IfType::Station,
-            Nl80211IfType::P2pClient,
+            Nl80211InterfaceType::Station,
+            Nl80211InterfaceType::P2pClient,
         ])
     );
     assert_eq!(
         entries[1].attributes[0],
         Nl80211BandIftypeAttr::IfTypes(vec![
-            Nl80211IfType::Ap,
-            Nl80211IfType::P2pGo,
+            Nl80211InterfaceType::Ap,
+            Nl80211InterfaceType::P2pGo,
         ])
     );
     assert!(matches!(
