@@ -12,8 +12,8 @@ use netlink_packet_core::{Emitable, Nla, NlaBuffer, Parseable};
 use crate::{
     Ieee80211AkmSuite, Ieee80211CipherSuite, Ieee80211Element,
     Ieee80211ElementRsn, Ieee80211Elements, Ieee80211RsnCapabilities,
-    Ieee80211StatusCode, Nl80211Attr, Nl80211AuthType, Nl80211UseMfp,
-    Nl80211WpaVersions,
+    Ieee80211StatusCode, Nl80211Attr, Nl80211AuthType, Nl80211ExternalAuth,
+    Nl80211Ssid, Nl80211UseMfp, Nl80211WpaVersions,
 };
 
 // NL80211_ATTR_AUTH_TYPE = NL80211_AUTHTYPE_SAE (from CMD_AUTHENTICATE).
@@ -254,4 +254,28 @@ fn test_captured_frame() {
     let mut buf = Vec::new();
     expected.emit(&mut buf).unwrap();
     assert_eq!(buf, raw);
+}
+
+// `Nl80211ExternalAuth::pmkid()` adds the optional PMKID used to cache a
+// PMKSA after a successful externally performed SAE authentication.
+#[test]
+fn test_external_auth_builder_pmkid() {
+    let pmkid = vec![0x42; 16];
+    let attrs = Nl80211ExternalAuth::new(7)
+        .ssid("Test-WIFI")
+        .bssid([0x02, 0x00, 0x00, 0x00, 0x01, 0x00])
+        .status_code(Ieee80211StatusCode::Success)
+        .pmkid(pmkid.clone())
+        .build();
+
+    assert_eq!(
+        vec![
+            Nl80211Attr::IfIndex(7),
+            Nl80211Attr::Ssid(Nl80211Ssid::from("Test-WIFI")),
+            Nl80211Attr::StatusCode(Ieee80211StatusCode::Success),
+            Nl80211Attr::Pmkid(pmkid),
+            Nl80211Attr::Bssid([0x02, 0x00, 0x00, 0x00, 0x01, 0x00]),
+        ],
+        attrs
+    );
 }

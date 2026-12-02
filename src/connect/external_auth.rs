@@ -33,6 +33,12 @@ impl Nl80211AttrsBuilder<Nl80211ExternalAuth> {
         self.replace(Nl80211Attr::Bssid(bssid))
     }
 
+    /// Optional PMKID to cache the resulting PMKSA after a successful
+    /// externally performed authentication.
+    pub fn pmkid(self, pmkid: Vec<u8>) -> Self {
+        self.replace(Nl80211Attr::Pmkid(pmkid))
+    }
+
     /// IEEE 802.11 status code of the authentication.
     pub fn status_code(self, status: Ieee80211StatusCode) -> Self {
         self.replace(Nl80211Attr::StatusCode(status))
