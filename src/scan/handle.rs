@@ -19,7 +19,7 @@ impl Nl80211ScanHandle {
 
     /// Retrieve the current scan data
     /// (equivalent to `iw dev DEVICE scan dump`)
-    pub fn dump(&mut self, if_index: u32) -> Nl80211ScanGetRequest {
+    pub fn dump(&self, if_index: u32) -> Nl80211ScanGetRequest {
         Nl80211ScanGetRequest::new(self.0.clone(), if_index)
     }
 
@@ -32,7 +32,7 @@ impl Nl80211ScanHandle {
     #[doc = include_str!("../../examples/nl80211_trigger_scan.rs")]
     /// ```
     pub fn trigger(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211ScanTriggerRequest {
         Nl80211ScanTriggerRequest::new(self.0.clone(), attributes)
@@ -40,7 +40,7 @@ impl Nl80211ScanHandle {
 
     /// Start a scan schedule (equivalent to `iw dev DEVICE scan sched_start`)
     pub fn schedule_start(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211ScanScheduleRequest {
         Nl80211ScanScheduleRequest::new(self.0.clone(), attributes)
@@ -53,7 +53,7 @@ impl Nl80211ScanHandle {
     /// (see `__cfg80211_wdev_from_attrs()` in `net/wireless/nl80211.c`),
     /// so the ifindex attribute is mandatory.
     pub fn schedule_stop_all(
-        &mut self,
+        &self,
         if_index: u32,
     ) -> Nl80211ScanScheduleStopRequest {
         Nl80211ScanScheduleStopRequest::new(

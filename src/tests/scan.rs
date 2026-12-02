@@ -229,9 +229,9 @@ fn test_parse_ies() {
             version: 1,
             group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
             pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-            akm_suits: vec![Ieee80211AkmSuite::Sae],
-            rsn_capbilities: Some(
-                Ieee80211RsnCapbilities::Mfpr | Ieee80211RsnCapbilities::Mfpc,
+            akm_suites: vec![Ieee80211AkmSuite::Sae],
+            rsn_capabilities: Some(
+                Ieee80211RsnCapabilities::Mfpr | Ieee80211RsnCapabilities::Mfpc,
             ),
             pmkids: vec![],
             group_mgmt_cipher: None,

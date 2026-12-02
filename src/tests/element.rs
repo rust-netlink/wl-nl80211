@@ -9,8 +9,8 @@ use crate::{
     Ieee80211AkmSuite, Ieee80211CipherSuite, Ieee80211Element,
     Ieee80211ElementBuffer, Ieee80211ElementCountryEnvironment,
     Ieee80211ElementCountryTriplet, Ieee80211ElementRsn,
-    Ieee80211ElementRsnExt, Ieee80211RateAndSelector, Ieee80211RsnCapbilities,
-    Ieee80211RsnExtCapbilities, Nl80211Ssid, ap_rsne_supports_ext_key_id,
+    Ieee80211ElementRsnExt, Ieee80211RateAndSelector, Ieee80211RsnCapabilities,
+    Ieee80211RsnExtCapabilities, Nl80211Ssid, ap_rsne_supports_ext_key_id,
     ap_rsne_supports_ocv, ap_rsnxe_supports_sae_h2e, ap_supports_btm,
     ap_supports_rm_neighbor_report, find_ie, find_ie_pos, ft_psk_ie_cipher,
     ft_sae_ie_cipher, ftie_auth_request, ie_at, mdie, parse_ftie,
@@ -89,8 +89,8 @@ fn rsn() {
         version: 1,
         group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
         pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-        akm_suits: vec![Ieee80211AkmSuite::Psk],
-        rsn_capbilities: None,
+        akm_suites: vec![Ieee80211AkmSuite::Psk],
+        rsn_capabilities: None,
         pmkids: Vec::new(),
         group_mgmt_cipher: None,
     });
@@ -106,7 +106,7 @@ fn rsn() {
 fn rsn_ext_sae_h2e_captured() {
     let raw = vec![0xf4, 0x01, 0x20];
     let val = Ieee80211Element::RsnExt(Ieee80211ElementRsnExt {
-        capabilities: Ieee80211RsnExtCapbilities::SaeH2e,
+        capabilities: Ieee80211RsnExtCapabilities::SaeH2e,
     });
     let mut buffer = Vec::new();
     val.emit(&mut buffer).unwrap();
@@ -118,8 +118,8 @@ fn rsn_ext_sae_h2e_captured() {
 fn rsn_ext_multi_octet() {
     // SsidProtection is bit 21 -> requires a 3-octet field (Field length 2).
     let val = Ieee80211Element::RsnExt(Ieee80211ElementRsnExt {
-        capabilities: Ieee80211RsnExtCapbilities::SaeH2e
-            | Ieee80211RsnExtCapbilities::SsidProtection,
+        capabilities: Ieee80211RsnExtCapabilities::SaeH2e
+            | Ieee80211RsnExtCapabilities::SsidProtection,
     });
     // id, len=3, then field: octet0 = len-nibble(2) | SAE-H2E(0x20) = 0x22,
     // octet1 = 0, octet2 = bit21 = 0x20.
@@ -156,7 +156,7 @@ fn rsn_ext_ignores_trailing_bytes() {
     let parsed = Ieee80211ElementRsnExt::parse(&payload).unwrap();
     assert_eq!(
         parsed.capabilities,
-        Ieee80211RsnExtCapbilities::SaeH2e,
+        Ieee80211RsnExtCapabilities::SaeH2e,
         "trailing 0xff beyond the field length must be ignored"
     );
 }
@@ -295,14 +295,14 @@ fn test_wpa3_enterprise_rsne_requires_mfp() {
     // WPA3-Enterprise (AKM 5): MFPR + MFPC both set.
     let ie = wpa2_ent_sha256_ie_cipher(Ieee80211CipherSuite::BipCmac128);
     let rsne = parse_ie(&ie);
-    assert_eq!(rsne.akm_suits, vec![Ieee80211AkmSuite::Ieee8021xSha256]);
-    let capab = rsne.rsn_capbilities.expect("RSN capabilities");
+    assert_eq!(rsne.akm_suites, vec![Ieee80211AkmSuite::Ieee8021xSha256]);
+    let capab = rsne.rsn_capabilities.expect("RSN capabilities");
     assert!(
-        capab.contains(Ieee80211RsnCapbilities::Mfpr),
+        capab.contains(Ieee80211RsnCapabilities::Mfpr),
         "MFPR must be set"
     );
     assert!(
-        capab.contains(Ieee80211RsnCapbilities::Mfpc),
+        capab.contains(Ieee80211RsnCapabilities::Mfpc),
         "MFPC must be set"
     );
 }
@@ -312,14 +312,14 @@ fn test_wpa2_enterprise_rsne_keeps_pmf_optional() {
     // WPA2-Enterprise (AKM 1): MFPC only - PMF optional.
     let ie = wpa2_ent_ie_cipher(Ieee80211CipherSuite::BipCmac128);
     let rsne = parse_ie(&ie);
-    assert_eq!(rsne.akm_suits, vec![Ieee80211AkmSuite::Ieee8021x]);
-    let capab = rsne.rsn_capbilities.expect("RSN capabilities");
+    assert_eq!(rsne.akm_suites, vec![Ieee80211AkmSuite::Ieee8021x]);
+    let capab = rsne.rsn_capabilities.expect("RSN capabilities");
     assert!(
-        !capab.contains(Ieee80211RsnCapbilities::Mfpr),
+        !capab.contains(Ieee80211RsnCapabilities::Mfpr),
         "AKM 1 must not require PMF"
     );
     assert!(
-        capab.contains(Ieee80211RsnCapbilities::Mfpc),
+        capab.contains(Ieee80211RsnCapabilities::Mfpc),
         "AKM 1 offers PMF (MFPC)"
     );
 }
@@ -479,9 +479,9 @@ fn test_rsne_match_ignores_pmkid() {
 fn test_sae_ie_carries_rsnxe() {
     let ie = sae_ie_cipher(Ieee80211CipherSuite::BipCmac128);
     let rsne = parse_ie(&ie);
-    assert_eq!(rsne.akm_suits, vec![Ieee80211AkmSuite::Sae]);
-    let capab = rsne.rsn_capbilities.expect("RSN capabilities");
-    assert!(capab.contains(Ieee80211RsnCapbilities::Mfpr));
+    assert_eq!(rsne.akm_suites, vec![Ieee80211AkmSuite::Sae]);
+    let capab = rsne.rsn_capabilities.expect("RSN capabilities");
+    assert!(capab.contains(Ieee80211RsnCapabilities::Mfpr));
     assert_eq!(sae_rsnxe().as_slice(), &ie[ie.len() - 3..]);
     assert!(ap_rsnxe_supports_sae_h2e(&ie[ie.len() - 3..]));
 }
@@ -494,16 +494,16 @@ fn test_ft_ie_builders() {
     let ft_sae =
         ft_sae_ie_cipher(Some(pmkid), Ieee80211CipherSuite::BipCmac128);
     let rsne = parse_ie(&ft_sae);
-    assert_eq!(rsne.akm_suits, vec![Ieee80211AkmSuite::FtSae]);
+    assert_eq!(rsne.akm_suites, vec![Ieee80211AkmSuite::FtSae]);
     assert_eq!(rsne_first_pmkid(&ft_sae[2..]), Some(pmkid));
 
     let ft_psk =
         ft_psk_ie_cipher(Some(pmkid), Ieee80211CipherSuite::BipCmac128);
     let rsne = parse_ie(&ft_psk);
-    assert_eq!(rsne.akm_suits, vec![Ieee80211AkmSuite::FtPsk]);
+    assert_eq!(rsne.akm_suites, vec![Ieee80211AkmSuite::FtPsk]);
     // FT-PSK keeps PMF optional.
-    let capab = rsne.rsn_capbilities.expect("RSN capabilities");
-    assert!(!capab.contains(Ieee80211RsnCapbilities::Mfpr));
+    let capab = rsne.rsn_capabilities.expect("RSN capabilities");
+    assert!(!capab.contains(Ieee80211RsnCapabilities::Mfpr));
 }
 
 /// The MDIE builder and parser are inverses.

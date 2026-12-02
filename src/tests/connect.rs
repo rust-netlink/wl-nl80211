@@ -11,7 +11,7 @@ use netlink_packet_core::{Emitable, Nla, NlaBuffer, Parseable};
 
 use crate::{
     Ieee80211AkmSuite, Ieee80211CipherSuite, Ieee80211Element,
-    Ieee80211ElementRsn, Ieee80211Elements, Ieee80211RsnCapbilities,
+    Ieee80211ElementRsn, Ieee80211Elements, Ieee80211RsnCapabilities,
     Ieee80211StatusCode, Nl80211Attr, Nl80211AuthType, Nl80211UseMfp,
     Nl80211WpaVersions,
 };
@@ -207,9 +207,9 @@ fn test_captured_ie_rsn() {
             version: 1,
             group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
             pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-            akm_suits: vec![Ieee80211AkmSuite::Sae],
-            rsn_capbilities: Some(
-                Ieee80211RsnCapbilities::Mfpr | Ieee80211RsnCapbilities::Mfpc,
+            akm_suites: vec![Ieee80211AkmSuite::Sae],
+            rsn_capabilities: Some(
+                Ieee80211RsnCapabilities::Mfpr | Ieee80211RsnCapabilities::Mfpc,
             ),
             pmkids: vec![],
             group_mgmt_cipher: Some(Ieee80211CipherSuite::BipCmac128),

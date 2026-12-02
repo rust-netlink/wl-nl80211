@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 
 use crate::{
-    Nl80211Attr, Nl80211AttrsBuilder, Nl80211ChannelSwitchRequest,
-    Nl80211ChannelWidth, Nl80211Handle, Nl80211HtWiphyChannelType,
-    Nl80211WiphyGetRequest,
+    Nl80211Attr, Nl80211AttrsBuilder, Nl80211ChannelWidth, Nl80211Handle,
+    Nl80211HtWiphyChannelType, Nl80211WiphyGetRequest, Nl80211WiphySetRequest,
 };
 
 #[derive(Debug)]
@@ -20,15 +19,12 @@ impl Nl80211WiphyHandle {
     /// [`Nl80211WiphyGetRequest::wiphy_index`] or
     /// [`Nl80211WiphyGetRequest::if_index`] to request information for a
     /// single wiphy.
-    pub fn get(&mut self) -> Nl80211WiphyGetRequest {
+    pub fn get(&self) -> Nl80211WiphyGetRequest {
         Nl80211WiphyGetRequest::new(self.0.clone())
     }
 
-    pub fn set(
-        &mut self,
-        attributes: Vec<Nl80211Attr>,
-    ) -> Nl80211ChannelSwitchRequest {
-        Nl80211ChannelSwitchRequest::new(self.0.clone(), attributes)
+    pub fn set(&self, attributes: Vec<Nl80211Attr>) -> Nl80211WiphySetRequest {
+        Nl80211WiphySetRequest::new(self.0.clone(), attributes)
     }
 }
 

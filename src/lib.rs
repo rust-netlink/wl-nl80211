@@ -105,7 +105,7 @@ pub use self::element::{
     Ieee80211ElementOperating, Ieee80211ElementRsn, Ieee80211ElementRsnExt,
     Ieee80211ElementSubBand, Ieee80211Elements, Ieee80211FtIe,
     Ieee80211FtKeySubelem, Ieee80211Pmkid, Ieee80211RateAndSelector,
-    Ieee80211RsnCapbilities, Ieee80211RsnExtCapbilities,
+    Ieee80211RsnCapabilities, Ieee80211RsnExtCapabilities,
     ap_rsne_supports_ext_key_id, ap_rsne_supports_ocv,
     ap_rsnxe_supports_sae_h2e, ap_supports_btm, ap_supports_rm_neighbor_report,
     find_ie, find_ie_pos, ft_psk_ie_cipher, ft_psk_rsne_cipher,
@@ -211,10 +211,10 @@ pub use self::wifi7::{
 };
 pub use self::wiphy::{
     Nl80211Band, Nl80211BandIftypeAttr, Nl80211BandIftypeData, Nl80211BandInfo,
-    Nl80211BandType, Nl80211BandTypes, Nl80211Channel,
-    Nl80211ChannelSwitchRequest, Nl80211DfsState, Nl80211Frequency,
-    Nl80211FrequencyInfo, Nl80211Rate, Nl80211WiphyGetRequest,
-    Nl80211WiphyHandle, Nl80211WmmRule, Nl80211WowlanTcpTriggerSupport,
+    Nl80211BandType, Nl80211BandTypes, Nl80211Channel, Nl80211DfsState,
+    Nl80211Frequency, Nl80211FrequencyInfo, Nl80211Rate,
+    Nl80211WiphyGetRequest, Nl80211WiphyHandle, Nl80211WiphySetRequest,
+    Nl80211WmmRule, Nl80211WowlanTcpTriggerSupport,
     Nl80211WowlanTriggerPatternSupport, Nl80211WowlanTriggersSupport,
     Nl80211WowlanWakeup,
 };

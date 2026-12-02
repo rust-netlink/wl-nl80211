@@ -119,7 +119,7 @@ async fn new_interface(
     if_type: Nl80211InterfaceType,
 ) -> anyhow::Result<()> {
     let mut wiphy_attributes = std::pin::pin!(handle
-        .wireless_physic()
+        .wiphy()
         .get()
         .execute()
         .await

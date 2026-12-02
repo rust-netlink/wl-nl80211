@@ -93,7 +93,7 @@ fn extract_ie(attrs: &[Nl80211Attr]) -> Vec<u8> {
 fn assert_rsn_akm(ie: &[u8], akms: Vec<Ieee80211AkmSuite>) {
     let elements = Ieee80211Elements::parse(ie).expect("parse captured IE");
     match &elements.0[0] {
-        Ieee80211Element::Rsn(rsn) => assert_eq!(akms, rsn.akm_suits),
+        Ieee80211Element::Rsn(rsn) => assert_eq!(akms, rsn.akm_suites),
         other => panic!("first IE element is not RSN: {other:?}"),
     }
 }

@@ -36,7 +36,7 @@ impl Nl80211ConnectionHandle {
     /// # let _ = attrs;
     /// ```
     pub fn connect(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211ConnectRequest {
         Nl80211ConnectRequest::new(self.0.clone(), attributes)
@@ -46,7 +46,7 @@ impl Nl80211ConnectionHandle {
     ///
     /// The `attributes` are normally produced by [`crate::Nl80211Disconnect`].
     pub fn disconnect(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211DisconnectRequest {
         Nl80211DisconnectRequest::new(self.0.clone(), attributes)
@@ -57,7 +57,7 @@ impl Nl80211ConnectionHandle {
     /// in the `attributes`, normally produced by
     /// [`crate::Nl80211Authenticate`].
     pub fn authenticate(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211AuthenticateRequest {
         Nl80211AuthenticateRequest::new(self.0.clone(), attributes)
@@ -68,7 +68,7 @@ impl Nl80211ConnectionHandle {
     ///
     /// The `attributes` are normally produced by [`crate::Nl80211Associate`].
     pub fn associate(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211AssociateRequest {
         Nl80211AssociateRequest::new(self.0.clone(), attributes)
@@ -81,7 +81,7 @@ impl Nl80211ConnectionHandle {
     /// The `attributes` are normally produced by
     /// [`crate::Nl80211ExternalAuth`].
     pub fn external_auth(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211ExternalAuthRequest {
         Nl80211ExternalAuthRequest::new(self.0.clone(), attributes)
@@ -91,10 +91,7 @@ impl Nl80211ConnectionHandle {
     /// Authentication frame.
     ///
     /// The `attributes` are normally produced by [`crate::Nl80211Frame`].
-    pub fn frame(
-        &mut self,
-        attributes: Vec<Nl80211Attr>,
-    ) -> Nl80211FrameRequest {
+    pub fn frame(&self, attributes: Vec<Nl80211Attr>) -> Nl80211FrameRequest {
         Nl80211FrameRequest::new(self.0.clone(), attributes)
     }
 
@@ -105,7 +102,7 @@ impl Nl80211ConnectionHandle {
     /// [`crate::Nl80211RegisterFrame`]. Note that frames are delivered on the
     /// socket backing this handle, which must stay open to receive them.
     pub fn register_frame(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211RegisterFrameRequest {
         Nl80211RegisterFrameRequest::new(self.0.clone(), attributes)
@@ -116,7 +113,7 @@ impl Nl80211ConnectionHandle {
     /// The `attributes` are normally produced by
     /// [`crate::Nl80211ControlPortFrame`].
     pub fn control_port_frame(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211ControlPortFrameRequest {
         Nl80211ControlPortFrameRequest::new(self.0.clone(), attributes)
@@ -128,10 +125,7 @@ impl Nl80211ConnectionHandle {
     /// The `attributes` are normally produced by
     /// [`crate::Nl80211Key`], e.g. [`crate::Nl80211Key::new_ptk`] or
     /// [`crate::Nl80211Key::new_gtk`].
-    pub fn new_key(
-        &mut self,
-        attributes: Vec<Nl80211Attr>,
-    ) -> Nl80211KeyRequest {
+    pub fn new_key(&self, attributes: Vec<Nl80211Attr>) -> Nl80211KeyRequest {
         Nl80211KeyRequest::new(self.0.clone(), attributes)
     }
 
@@ -142,7 +136,7 @@ impl Nl80211ConnectionHandle {
     /// The `attributes` are normally produced by
     /// [`crate::Nl80211RekeyOffload`].
     pub fn set_rekey_offload(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211RekeyOffloadRequest {
         Nl80211RekeyOffloadRequest::new(self.0.clone(), attributes)
@@ -155,7 +149,7 @@ impl Nl80211ConnectionHandle {
     /// [`crate::Nl80211Wowlan`]. Fails with `-EOPNOTSUPP` on drivers
     /// without WoWLAN support (e.g. mac80211_hwsim).
     pub fn set_wowlan(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211WowlanRequest {
         Nl80211WowlanRequest::new(self.0.clone(), attributes)
@@ -168,7 +162,7 @@ impl Nl80211ConnectionHandle {
     /// The `attributes` are normally produced by [`crate::Nl80211Pmksa`].
     /// Fails with `-EOPNOTSUPP` on drivers without a `set_pmksa` op.
     pub fn set_pmksa(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211SetPmksaRequest {
         Nl80211SetPmksaRequest::new(self.0.clone(), attributes)
@@ -179,7 +173,7 @@ impl Nl80211ConnectionHandle {
     ///
     /// The `attributes` are normally produced by [`crate::Nl80211Pmksa`].
     pub fn del_pmksa(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211DelPmksaRequest {
         Nl80211DelPmksaRequest::new(self.0.clone(), attributes)
@@ -188,7 +182,7 @@ impl Nl80211ConnectionHandle {
     /// Delete every driver/firmware PMKSA cache entry of the interface
     /// (`NL80211_CMD_FLUSH_PMKSA`).
     pub fn flush_pmksa(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211FlushPmksaRequest {
         Nl80211FlushPmksaRequest::new(self.0.clone(), attributes)
@@ -199,7 +193,7 @@ impl Nl80211ConnectionHandle {
     ///
     /// The `attributes` are normally produced by [`crate::Nl80211Pmk`].
     pub fn set_pmk(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211SetPmkRequest {
         Nl80211SetPmkRequest::new(self.0.clone(), attributes)
@@ -208,7 +202,7 @@ impl Nl80211ConnectionHandle {
     /// Clear the PMK previously handed to the driver via
     /// [`Self::set_pmk`] (`NL80211_CMD_DEL_PMK`).
     pub fn del_pmk(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211DelPmkRequest {
         Nl80211DelPmkRequest::new(self.0.clone(), attributes)
@@ -223,10 +217,7 @@ impl Nl80211ConnectionHandle {
     /// e.g. `Nl80211Cqm::new(if_index).rssi_thold(-70).rssi_hyst(5)
     /// .build()`. Fails with `-EOPNOTSUPP` on drivers without CQM
     /// support.
-    pub fn set_cqm(
-        &mut self,
-        attributes: Vec<Nl80211Attr>,
-    ) -> Nl80211CqmRequest {
+    pub fn set_cqm(&self, attributes: Vec<Nl80211Attr>) -> Nl80211CqmRequest {
         Nl80211CqmRequest::new(self.0.clone(), attributes)
     }
 }
