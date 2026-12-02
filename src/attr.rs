@@ -43,14 +43,13 @@ use crate::{
     Nl80211AuthType, Nl80211Band, Nl80211BandTypes, Nl80211BssInfo,
     Nl80211ChannelWidth, Nl80211Command, Nl80211CqmAttr, Nl80211ExtFeature,
     Nl80211ExtFeatures, Nl80211ExternalAuthAction, Nl80211Features,
-    Nl80211HtWiphyChannelType, Nl80211IfMode, Nl80211IfTypeExtCapa,
-    Nl80211IfTypeExtCapas, Nl80211IfaceComb, Nl80211IfaceFrameType,
-    Nl80211InterfaceType, Nl80211InterfaceTypes, Nl80211KeyAttr,
-    Nl80211MloLink, Nl80211RekeyData, Nl80211ScanFlags, Nl80211SchedScanMatch,
-    Nl80211SchedScanPlan, Nl80211Ssid, Nl80211StationFlagUpdate,
-    Nl80211StationFlags, Nl80211StationInfo, Nl80211SurveyInfo,
-    Nl80211TransmitQueueStat, Nl80211UseMfp, Nl80211WowlanTriggersSupport,
-    Nl80211WpaVersions,
+    Nl80211HtWiphyChannelType, Nl80211IfTypeExtCapa, Nl80211IfTypeExtCapas,
+    Nl80211IfaceComb, Nl80211IfaceFrameType, Nl80211InterfaceType,
+    Nl80211InterfaceTypes, Nl80211KeyAttr, Nl80211MloLink, Nl80211RekeyData,
+    Nl80211ScanFlags, Nl80211SchedScanMatch, Nl80211SchedScanPlan, Nl80211Ssid,
+    Nl80211StationFlagUpdate, Nl80211StationFlags, Nl80211StationInfo,
+    Nl80211SurveyInfo, Nl80211TransmitQueueStat, Nl80211UseMfp,
+    Nl80211WowlanTriggersSupport, Nl80211WpaVersions,
     scan::{NestedIndexedNlaList, Nla80211ScanFreqNlas, Nla80211ScanSsidNlas},
     wiphy::Nl80211Commands,
 };
@@ -605,7 +604,7 @@ pub enum Nl80211Attr {
     ApProbeRespOffload(u32),
     WiphyAntennaTx(u32),
     WiphyAntennaRx(u32),
-    SupportedIftypes(Vec<Nl80211IfMode>),
+    SupportedIftypes(Vec<Nl80211InterfaceType>),
     WiphyBands(Vec<Nl80211Band>),
     /// flag attribute, indicate userspace supports
     /// receiving the data for a single wiphy split across multiple
@@ -1579,10 +1578,8 @@ impl<'a> Parseable<NlaBuffer<'a>> for Nl80211Attr {
                     "Invalid NL80211_ATTR_SUPPORTED_IFTYPES value {payload:?}"
                 );
                 let mut nlas = Vec::new();
-                for nla in NlasIterator::new(payload)? {
-                    nlas.push(
-                        Nl80211IfMode::parse(&nla).context(err_msg.clone())?,
-                    );
+                for nla in NlasIterator::new(payload).context(err_msg)? {
+                    nlas.push(Nl80211InterfaceType::from(nla.kind() as u32));
                 }
                 Self::SupportedIftypes(nlas)
             }

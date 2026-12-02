@@ -202,10 +202,9 @@ pub use self::wiphy::{
     Nl80211Band, Nl80211BandIftypeAttr, Nl80211BandIftypeData, Nl80211BandInfo,
     Nl80211BandType, Nl80211BandTypes, Nl80211Channel,
     Nl80211ChannelSwitchRequest, Nl80211Frequency, Nl80211FrequencyInfo,
-    Nl80211IfMode, Nl80211IfType, Nl80211Rate, Nl80211WiphyGetRequest,
-    Nl80211WiphyHandle, Nl80211WowlanTcpTriggerSupport,
-    Nl80211WowlanTriggerPatternSupport, Nl80211WowlanTriggersSupport,
-    Nl80211WowlanWakeup,
+    Nl80211Rate, Nl80211WiphyGetRequest, Nl80211WiphyHandle,
+    Nl80211WowlanTcpTriggerSupport, Nl80211WowlanTriggerPatternSupport,
+    Nl80211WowlanTriggersSupport, Nl80211WowlanWakeup,
 };
 pub use self::wowlan_request::{Nl80211Wowlan, Nl80211WowlanRequest};
 

@@ -40,7 +40,7 @@ use crate::{
     Ieee80211EhtPpeThres, Ieee80211He6GhzCapa, Ieee80211HeMacCapInfo,
     Ieee80211HeMcsNssSupp, Ieee80211HePhyCapInfo, Ieee80211HePpeThreshold,
     Ieee80211HtCaps, Ieee80211HtMcsInfo, Ieee80211VhtCapInfo,
-    Ieee80211VhtMcsInfo,
+    Ieee80211VhtMcsInfo, Nl80211InterfaceType, Nl80211InterfaceTypes,
     bytes::{append_u16, append_u32},
 };
 
@@ -347,7 +347,7 @@ const NL80211_BAND_IFTYPE_ATTR_EHT_CAP_PPE: u16 = 11;
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
 pub enum Nl80211BandIftypeAttr {
-    IfTypes(Vec<Nl80211IfType>),
+    IfTypes(Vec<Nl80211InterfaceType>),
     HeCapMac(Ieee80211HeMacCapInfo),
     HeCapPhy(Ieee80211HePhyCapInfo),
     HeCapMcsSet(Ieee80211HeMcsNssSupp),
@@ -419,7 +419,7 @@ impl Nla for Nl80211BandIftypeAttr {
     fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
         match self {
             Self::IfTypes(d) => {
-                Nl80211IfTypeList(d.clone()).0.as_slice().emit(out)
+                Nl80211InterfaceTypes::from(d).as_slice().emit(out)
             }
             Self::HeCapMac(d) => d.emit(out),
             Self::HeCapPhy(d) => d.emit(out),
@@ -444,11 +444,11 @@ impl<'a> Parseable<NlaBuffer<'a>> for Nl80211BandIftypeAttr {
         let payload = buf.value();
         Ok(match buf.kind() {
             NL80211_BAND_IFTYPE_ATTR_IFTYPES => Self::IfTypes(
-                Nl80211IfTypeList::parse(buf)
-                    .context(
-                        "Invalid NLA for NL80211_BAND_IFTYPE_ATTR_IFTYPES",
-                    )?
-                    .0,
+                Nl80211InterfaceTypes::parse(
+                    payload,
+                    "NL80211_BAND_IFTYPE_ATTR_IFTYPES",
+                )?
+                .into(),
             ),
             NL80211_BAND_IFTYPE_ATTR_HE_CAP_MAC => {
                 if payload.len() < Ieee80211HeMacCapInfo::LENGTH {
@@ -547,119 +547,6 @@ impl<'a> Parseable<NlaBuffer<'a>> for Nl80211BandIftypeAttr {
                 DefaultNla::parse(buf).context("invalid NLA (unknown kind)")?,
             ),
         })
-    }
-}
-
-const NL80211_IFTYPE_ADHOC: u16 = 1;
-const NL80211_IFTYPE_STATION: u16 = 2;
-const NL80211_IFTYPE_AP: u16 = 3;
-const NL80211_IFTYPE_AP_VLAN: u16 = 4;
-const NL80211_IFTYPE_WDS: u16 = 5;
-const NL80211_IFTYPE_MONITOR: u16 = 6;
-const NL80211_IFTYPE_MESH_POINT: u16 = 7;
-const NL80211_IFTYPE_P2P_CLIENT: u16 = 8;
-const NL80211_IFTYPE_P2P_GO: u16 = 9;
-const NL80211_IFTYPE_P2P_DEVICE: u16 = 10;
-const NL80211_IFTYPE_OCB: u16 = 11;
-const NL80211_IFTYPE_NAN: u16 = 12;
-
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub enum Nl80211IfType {
-    Adhoc,
-    /// aka: managed or client
-    Station,
-    Ap,
-    ApVlan,
-    Wds,
-    Monitor,
-    MeshPoint,
-    P2pClient,
-    P2pGo,
-    P2pDevice,
-    Ocb,
-    Nan,
-    Other(u16),
-}
-
-impl From<u16> for Nl80211IfType {
-    fn from(d: u16) -> Self {
-        match d {
-            NL80211_IFTYPE_ADHOC => Self::Adhoc,
-            NL80211_IFTYPE_STATION => Self::Station,
-            NL80211_IFTYPE_AP => Self::Ap,
-            NL80211_IFTYPE_AP_VLAN => Self::ApVlan,
-            NL80211_IFTYPE_WDS => Self::Wds,
-            NL80211_IFTYPE_MONITOR => Self::Monitor,
-            NL80211_IFTYPE_MESH_POINT => Self::MeshPoint,
-            NL80211_IFTYPE_P2P_CLIENT => Self::P2pClient,
-            NL80211_IFTYPE_P2P_GO => Self::P2pGo,
-            NL80211_IFTYPE_P2P_DEVICE => Self::P2pDevice,
-            NL80211_IFTYPE_OCB => Self::Ocb,
-            NL80211_IFTYPE_NAN => Self::Nan,
-            _ => Self::Other(d),
-        }
-    }
-}
-
-impl From<&Nl80211IfType> for u16 {
-    fn from(v: &Nl80211IfType) -> Self {
-        match v {
-            Nl80211IfType::Adhoc => NL80211_IFTYPE_ADHOC,
-            Nl80211IfType::Station => NL80211_IFTYPE_STATION,
-            Nl80211IfType::Ap => NL80211_IFTYPE_AP,
-            Nl80211IfType::ApVlan => NL80211_IFTYPE_AP_VLAN,
-            Nl80211IfType::Wds => NL80211_IFTYPE_WDS,
-            Nl80211IfType::Monitor => NL80211_IFTYPE_MONITOR,
-            Nl80211IfType::MeshPoint => NL80211_IFTYPE_MESH_POINT,
-            Nl80211IfType::P2pClient => NL80211_IFTYPE_P2P_CLIENT,
-            Nl80211IfType::P2pGo => NL80211_IFTYPE_P2P_GO,
-            Nl80211IfType::P2pDevice => NL80211_IFTYPE_P2P_DEVICE,
-            Nl80211IfType::Ocb => NL80211_IFTYPE_OCB,
-            Nl80211IfType::Nan => NL80211_IFTYPE_NAN,
-            Nl80211IfType::Other(d) => *d,
-        }
-    }
-}
-
-// The kernel function `nl80211_put_iftypes()` is using mode number as NLA kind
-struct Nl80211IfTypeList(Vec<Nl80211IfType>);
-
-impl std::ops::Deref for Nl80211IfTypeList {
-    type Target = Vec<Nl80211IfType>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl Nla for Nl80211IfType {
-    fn emit_value(&self, _out: &mut Vec<u8>) -> Result<(), EncodeError> {
-        Ok(())
-    }
-
-    fn kind(&self) -> u16 {
-        self.into()
-    }
-}
-
-impl Nla for Nl80211IfTypeList {
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
-        self.0.as_slice().emit(out)
-    }
-
-    fn kind(&self) -> u16 {
-        NL80211_BAND_IFTYPE_ATTR_IFTYPES
-    }
-}
-
-impl<'a> Parseable<NlaBuffer<'a>> for Nl80211IfTypeList {
-    fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
-        let payload = buf.value();
-        let mut if_types: Vec<Nl80211IfType> = Vec::new();
-        for nla in NlasIterator::new(payload)? {
-            if_types.push(nla.kind().into());
-        }
-        Ok(Self(if_types))
     }
 }
 
