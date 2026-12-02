@@ -360,6 +360,8 @@ fn test_captured_connect_result_event() {
     match parse_event(&raw).expect("parse event") {
         Nl80211Event::ConnectResult(event) => {
             assert_eq!(Ieee80211StatusCode::Success, event.status);
+            assert!(!event.timed_out);
+            assert_eq!(None, event.timeout_reason);
             // SSID "Test-WIFI", supported rates, RSN, extended
             // capabilities, extended supported rates.
             let req_ie = event.req_ie.expect("request IEs");
@@ -373,6 +375,29 @@ fn test_captured_connect_result_event() {
             let resp_ie = event.resp_ie.expect("response IEs");
             assert_eq!(26, resp_ie.len());
             assert_eq!(&resp_ie[0..3], &[0x01, 0x08, 0x82]);
+        }
+        other => panic!("unexpected event: {other:?}"),
+    }
+}
+
+// A failed `NL80211_CMD_CONNECT` carries `NL80211_ATTR_TIMED_OUT` and,
+// when the driver supplies it, `NL80211_ATTR_TIMEOUT_REASON`.
+#[test]
+fn test_connect_result_timeout_details() {
+    let message = Nl80211Message {
+        cmd: Nl80211Command::Connect,
+        attributes: vec![
+            Nl80211Attr::StatusCode(Ieee80211StatusCode::UnspecifiedFailure),
+            Nl80211Attr::TimedOut,
+            Nl80211Attr::TimeoutReason(3),
+        ],
+    };
+
+    match Nl80211Event::parse(wrap_event(message)).expect("parse event") {
+        Nl80211Event::ConnectResult(event) => {
+            assert_eq!(Ieee80211StatusCode::UnspecifiedFailure, event.status);
+            assert!(event.timed_out);
+            assert_eq!(Some(3), event.timeout_reason);
         }
         other => panic!("unexpected event: {other:?}"),
     }

@@ -406,7 +406,7 @@ const NL80211_ATTR_BANDS: u16 = 239;
 const NL80211_ATTR_BSSID: u16 = 245;
 // const NL80211_ATTR_SCHED_SCAN_RELATIVE_RSSI:u16 = 246;
 // const NL80211_ATTR_SCHED_SCAN_RSSI_ADJUST:u16 = 247;
-// const NL80211_ATTR_TIMEOUT_REASON:u16 = 248;
+const NL80211_ATTR_TIMEOUT_REASON: u16 = 248;
 // const NL80211_ATTR_FILS_ERP_USERNAME:u16 = 249;
 // const NL80211_ATTR_FILS_ERP_REALM:u16 = 250;
 // const NL80211_ATTR_FILS_ERP_NEXT_SEQ_NUM:u16 = 251;
@@ -687,6 +687,11 @@ pub enum Nl80211Attr {
     /// IEEE 802.11 status code reported by the access point, e.g. as part of
     /// the result of a `NL80211_CMD_CONNECT`.
     StatusCode(Ieee80211StatusCode),
+    /// Flag indicating that the operation timed out
+    /// (`NL80211_ATTR_TIMED_OUT`).
+    TimedOut,
+    /// Reason for an operation timeout (`NL80211_ATTR_TIMEOUT_REASON`).
+    TimeoutReason(u32),
     /// Whether management frame protection (IEEE 802.11w) is used for the
     /// connection. Mandatory for WPA3.
     UseMfp(Nl80211UseMfp),
@@ -942,6 +947,8 @@ impl Nla for Nl80211Attr {
             Self::AuthType(_) => NL80211_ATTR_AUTH_TYPE,
             Self::ReasonCode(_) => NL80211_ATTR_REASON_CODE,
             Self::StatusCode(_) => NL80211_ATTR_STATUS_CODE,
+            Self::TimedOut => NL80211_ATTR_TIMED_OUT,
+            Self::TimeoutReason(_) => NL80211_ATTR_TIMEOUT_REASON,
             Self::UseMfp(_) => NL80211_ATTR_USE_MFP,
             Self::Privacy => NL80211_ATTR_PRIVACY,
             Self::WpaVersions(_) => NL80211_ATTR_WPA_VERSIONS,
@@ -1005,6 +1012,7 @@ impl Nla for Nl80211Attr {
             | Self::TransmitQueueQuantum(d)
             | Self::SchedScanInterval(d)
             | Self::SchedScanDelay(d)
+            | Self::TimeoutReason(d)
             | Self::PmkLifetime(d)
             | Self::VendorId(d)
             | Self::VendorSubcmd(d) => append_u32(out, *d),
@@ -1139,7 +1147,8 @@ impl Nla for Nl80211Attr {
             | Self::ExternalAuthSupport
             | Self::Ack
             | Self::SocketOwner
-            | Self::ControlPortNoEncrypt => (),
+            | Self::ControlPortNoEncrypt
+            | Self::TimedOut => (),
             Self::CiphersPairwise(suits) => {
                 for c in suits.iter() {
                     append_u32(out, u32::from(*c));
@@ -1824,6 +1833,13 @@ impl<'a> Parseable<NlaBuffer<'a>> for Nl80211Attr {
                 Self::StatusCode(Ieee80211StatusCode::from(
                     parse_u16(payload).context(err_msg)?,
                 ))
+            }
+            NL80211_ATTR_TIMED_OUT => Self::TimedOut,
+            NL80211_ATTR_TIMEOUT_REASON => {
+                let err_msg = format!(
+                    "Invalid NL80211_ATTR_TIMEOUT_REASON value {payload:?}"
+                );
+                Self::TimeoutReason(parse_u32(payload).context(err_msg)?)
             }
             NL80211_ATTR_USE_MFP => {
                 let err_msg =

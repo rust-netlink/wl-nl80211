@@ -55,6 +55,12 @@ pub struct Nl80211EventAssociated {
 pub struct Nl80211EventConnectResult {
     /// The connection result status.
     pub status: Ieee80211StatusCode,
+    /// Whether the kernel reported that the connection attempt timed out
+    /// (`NL80211_ATTR_TIMED_OUT`).
+    pub timed_out: bool,
+    /// Driver-reported reason for a connection timeout
+    /// (`NL80211_ATTR_TIMEOUT_REASON`).
+    pub timeout_reason: Option<u32>,
     /// (Re)association request information elements as sent out by the
     /// card (`NL80211_ATTR_REQ_IE`). Use
     /// [`crate::Ieee80211Elements::parse()`] to parse the raw octets.
@@ -329,11 +335,15 @@ fn attr_status(msg: &Nl80211Message) -> Ieee80211StatusCode {
 /// `NL80211_CMD_AUTHENTICATE`/`NL80211_CMD_ASSOCIATE` MLME timeout
 /// (`nl80211_send_mlme_timeout()`); there is no status code attached.
 fn attr_timed_out(msg: &Nl80211Message) -> bool {
-    msg.attributes.iter().any(|attr| match attr {
-        Nl80211Attr::Other(nla) => {
-            nla.kind() == crate::attr::NL80211_ATTR_TIMED_OUT
-        }
-        _ => false,
+    msg.attributes
+        .iter()
+        .any(|attr| matches!(attr, Nl80211Attr::TimedOut))
+}
+
+fn attr_timeout_reason(msg: &Nl80211Message) -> Option<u32> {
+    msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::TimeoutReason(reason) => Some(*reason),
+        _ => None,
     })
 }
 
@@ -492,6 +502,8 @@ fn parse_cqm(msg: &Nl80211Message) -> Nl80211Event {
 fn parse_connect(msg: &Nl80211Message) -> Nl80211Event {
     Nl80211Event::ConnectResult(Nl80211EventConnectResult {
         status: attr_status(msg),
+        timed_out: attr_timed_out(msg),
+        timeout_reason: attr_timeout_reason(msg),
         req_ie: attr_req_ie(msg),
         resp_ie: attr_resp_ie(msg),
     })
