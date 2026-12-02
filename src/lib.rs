@@ -46,9 +46,12 @@ mod tests;
 
 pub(crate) mod bytes;
 
-// reexport public API of packet_core and packet_generic
+// Re-export upstream crates whose types are part of this crate's public API.
+pub use genetlink as genl;
 pub use netlink_packet_core as packet_core;
 pub use netlink_packet_generic as packet_generic;
+pub use netlink_proto as proto;
+pub use netlink_proto::sys;
 
 pub use self::ap::{
     NL80211_HIDDEN_SSID_NOT_IN_USE, NL80211_HIDDEN_SSID_ZERO_CONTENTS,
@@ -82,8 +85,8 @@ pub use self::connection::new_connection_with_socket;
 pub use self::connection::new_multicast_connection;
 pub use self::connection::new_multicast_connection_with_socket;
 pub use self::cqm::{
-    Nl80211Cqm, Nl80211CqmAttr, Nl80211CqmRequest, Nl80211CqmRssiEvent,
-    Nl80211CqmRssiThresholdEvent,
+    Nl80211Cqm, Nl80211CqmAttr, Nl80211CqmRequest, Nl80211CqmRequestBuilder,
+    Nl80211CqmRssiEvent, Nl80211CqmRssiThresholdEvent,
 };
 pub use self::eapol::{
     Ieee80211EapolEapFrame, Ieee80211EapolFrame, Ieee80211EapolKeyFrame,
@@ -95,20 +98,21 @@ pub use self::element::{
     ELEMENT_ID_EXT_CAPAB, ELEMENT_ID_EXTENSION, ELEMENT_ID_FTIE,
     ELEMENT_ID_MDIE, ELEMENT_ID_RM_ENABLED_CAPAB, ELEMENT_ID_RSN,
     ELEMENT_ID_RSN_EXT, Ieee80211AkmSuite, Ieee80211CipherSuite,
-    Ieee80211Element, Ieee80211ElementBuffer,
+    Ieee80211Element, Ieee80211ElementBuffer, Ieee80211ElementCountry,
     Ieee80211ElementCountryEnvironment, Ieee80211ElementCountryTriplet,
-    Ieee80211ElementRsn, Ieee80211ElementRsnExt, Ieee80211Elements,
-    Ieee80211FtIe, Ieee80211FtKeySubelem, Ieee80211Pmkid,
-    Ieee80211RateAndSelector, Ieee80211RsnCapbilities,
-    Ieee80211RsnExtCapbilities, ap_rsne_supports_ext_key_id,
-    ap_rsne_supports_ocv, ap_rsnxe_supports_sae_h2e, ap_supports_btm,
-    ap_supports_rm_neighbor_report, find_ie, find_ie_pos, ft_psk_ie_cipher,
-    ft_psk_rsne_cipher, ft_sae_ext_key_ie_cipher, ft_sae_ext_key_rsne_cipher,
-    ft_sae_ie_cipher, ft_sae_rsne_cipher, ftie_auth_request, ie_at, mdie,
-    owe_ie_cipher, parse_ftie, parse_group_mgmt_cipher, parse_mdie,
-    rsne_first_pmkid, rsne_match_ignore_pmkid, rsne_set_ext_key_id,
-    rsne_set_ocvc, sae_ext_key_ie_cipher, sae_ext_key_ie_with_pmkid_cipher,
-    sae_ie_cipher, sae_ie_with_pmkid_cipher, sae_rsnxe, wpa2_ent_ie_cipher,
+    Ieee80211ElementOperating, Ieee80211ElementRsn, Ieee80211ElementRsnExt,
+    Ieee80211ElementSubBand, Ieee80211Elements, Ieee80211FtIe,
+    Ieee80211FtKeySubelem, Ieee80211Pmkid, Ieee80211RateAndSelector,
+    Ieee80211RsnCapbilities, Ieee80211RsnExtCapbilities,
+    ap_rsne_supports_ext_key_id, ap_rsne_supports_ocv,
+    ap_rsnxe_supports_sae_h2e, ap_supports_btm, ap_supports_rm_neighbor_report,
+    find_ie, find_ie_pos, ft_psk_ie_cipher, ft_psk_rsne_cipher,
+    ft_sae_ext_key_ie_cipher, ft_sae_ext_key_rsne_cipher, ft_sae_ie_cipher,
+    ft_sae_rsne_cipher, ftie_auth_request, ie_at, mdie, owe_ie_cipher,
+    parse_ftie, parse_group_mgmt_cipher, parse_mdie, rsne_first_pmkid,
+    rsne_match_ignore_pmkid, rsne_set_ext_key_id, rsne_set_ocvc,
+    sae_ext_key_ie_cipher, sae_ext_key_ie_with_pmkid_cipher, sae_ie_cipher,
+    sae_ie_with_pmkid_cipher, sae_rsnxe, wpa2_ent_ie_cipher,
     wpa2_ent_sha256_ie_cipher, wpa2_psk_ie_cipher,
     wpa2_psk_ie_with_pmkid_cipher, wpa2_psk_sha256_ie_cipher,
     wpa2_psk_sha256_ie_with_pmkid_cipher,
@@ -136,9 +140,10 @@ pub use self::frame::{
     Ieee80211AuthFrameSharedKey, Ieee80211AuthFrameVendorSpecific,
     Ieee80211BtmCandidate, Ieee80211BtmRequest, Ieee80211BtmResponse,
     Ieee80211CapabilityInfo, Ieee80211Frame, Ieee80211FrameOther,
-    Ieee80211FrameType, Ieee80211NeighborReportEntry,
-    Ieee80211NeighborReportRequest, Ieee80211NeighborReportResponse,
-    Nl80211IfaceFrameType,
+    Ieee80211FrameType, Ieee80211FrameTypeCtl, Ieee80211FrameTypeData,
+    Ieee80211FrameTypeExt, Ieee80211FrameTypeMgmt,
+    Ieee80211NeighborReportEntry, Ieee80211NeighborReportRequest,
+    Ieee80211NeighborReportResponse, Nl80211IfaceFrameType,
 };
 pub use self::handle::Nl80211Handle;
 pub use self::iface::{
@@ -150,13 +155,16 @@ pub use self::iface::{
     Nl80211InterfaceVendorRequest, Nl80211NewInterface, Nl80211Vendor,
 };
 pub use self::key::{Nl80211KeyAttr, Nl80211KeyDefaultType, Nl80211KeyType};
-pub use self::key_request::{Nl80211Key, Nl80211KeyRequest};
+pub use self::key_request::{
+    Nl80211Key, Nl80211KeyRequest, Nl80211KeyRequestBuilder,
+};
 pub use self::mac::ETH_ALEN;
 pub use self::message::Nl80211Message;
 pub use self::mlo::Nl80211MloLink;
 pub use self::rekey::Nl80211RekeyData;
 pub use self::rekey_request::{
     Nl80211RekeyOffload, Nl80211RekeyOffloadRequest,
+    Nl80211RekeyOffloadRequestBuilder,
 };
 pub use self::scan::{
     Nl80211BssInfo, Nl80211BssUseFor, Nl80211Scan, Nl80211ScanFlags,
@@ -194,19 +202,22 @@ pub use self::wifi6::{
     Ieee80211HeMcsNssSupp, Ieee80211HePhyCapInfo, Ieee80211HePpeThreshold,
 };
 pub use self::wifi7::{
-    Ieee80211EhtMacCapInfo, Ieee80211EhtMcsNssSupp,
+    Ieee80211EhtMacCapInfo, Ieee80211EhtMcsNssSupp, Ieee80211EhtMcsNssSuppBw,
     Ieee80211EhtMcsNssSuppMoreThan20Mhz, Ieee80211EhtMcsNssSuppOnly20Mhz,
     Ieee80211EhtPhyCapInfo, Ieee80211EhtPpeThres,
 };
 pub use self::wiphy::{
     Nl80211Band, Nl80211BandIftypeAttr, Nl80211BandIftypeData, Nl80211BandInfo,
     Nl80211BandType, Nl80211BandTypes, Nl80211Channel,
-    Nl80211ChannelSwitchRequest, Nl80211Frequency, Nl80211FrequencyInfo,
-    Nl80211Rate, Nl80211WiphyGetRequest, Nl80211WiphyHandle,
-    Nl80211WowlanTcpTriggerSupport, Nl80211WowlanTriggerPatternSupport,
-    Nl80211WowlanTriggersSupport, Nl80211WowlanWakeup,
+    Nl80211ChannelSwitchRequest, Nl80211DfsState, Nl80211Frequency,
+    Nl80211FrequencyInfo, Nl80211Rate, Nl80211WiphyGetRequest,
+    Nl80211WiphyHandle, Nl80211WmmRule, Nl80211WowlanTcpTriggerSupport,
+    Nl80211WowlanTriggerPatternSupport, Nl80211WowlanTriggersSupport,
+    Nl80211WowlanWakeup,
 };
-pub use self::wowlan_request::{Nl80211Wowlan, Nl80211WowlanRequest};
+pub use self::wowlan_request::{
+    Nl80211Wowlan, Nl80211WowlanRequest, Nl80211WowlanRequestBuilder,
+};
 
 pub(crate) use self::feature::Nl80211ExtFeatures;
 pub(crate) use self::handle::nl80211_execute;

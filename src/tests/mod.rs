@@ -13,6 +13,7 @@ mod element;
 mod event;
 mod kde;
 mod key;
+mod public_api;
 mod register_frame;
 mod roaming;
 mod rrm;
