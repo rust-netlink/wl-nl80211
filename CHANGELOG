@@ -1,20 +1,64 @@
 # Changelog
-## [Unreleased]
+## [1.0.0-rc1] - 2026-12-02
+### Breaking changes
+ - Move nl80211 command, attribute, frame, and IEEE 802.11 packet parsing
+   and emission into `netlink-packet-nl80211`. Established packet types
+   remain re-exported, with corrected `Ieee80211RsnCapabilities` and
+   `Ieee80211RsnExtCapabilities` names. (215dacd)
+ - Upgrade the generic-netlink stack to the `1.0.0-rc2` crates and
+   re-export protocol types as `genl`, `proto`, `sys`, and
+   `packet_nl80211`. (c02cf94, ae6c940)
+ - Make `Nl80211Error` non-exhaustive and cover I/O, encoding, decoding,
+   connection, and request failures. Connection constructors, event
+   parsing, and request streams now return this error type.
+   (e4d5994, 746955e)
+ - Encapsulate `Nl80211Handle::handle`, rename `wireless_physic()` to
+   `wiphy()`, rename `Nl80211ChannelSwitchRequest` to
+   `Nl80211WiphySetRequest`, and borrow handles immutably when creating
+   requests. (e02f748)
+ - Replace separate interface-mode and frame-type representations with
+   `Nl80211InterfaceType`, including NAN data and PD interface types.
+   (5e880bf)
+ - Replace string and raw SSID variants with `Nl80211Ssid`, which retains
+   arbitrary SSID bytes. Cipher and AKM suites now use canonical kernel
+   values. (4ef466b)
+ - Represent `NL80211_BAND_ATTR_IFTYPE_DATA` as indexed
+   `Nl80211BandIftypeData` entries containing typed child attributes.
+   (1c9306c)
+ - Mark public wire enums as non-exhaustive, requiring a wildcard arm in
+   downstream exhaustive matches. (77efdf1)
+ - Change `Nl80211Event::ExternalAuth` and `Nl80211Event::Unknown` to carry
+   typed payloads or complete messages instead of only an action or
+   command. (9945297)
+
 ### New features
- - Move nl80211 packet parsing and emitting into the
-   `netlink-packet-nl80211` crate while keeping the existing public types
-   re-exported from this crate.
+ - ap: Add `START_AP` and `STOP_AP` request builders, requests, and handle
+   methods, plus `NEW_STATION`, `SET_STATION`, and `DEL_STATION`
+   builders. Support AP frequencies, DTIM periods, control ports, beacon
+   data, information elements, rates, and station metadata.
+   (34ce1e1, 1878544, 53ac685, 5cf8390, 0edceb6)
+ - connect: Add FullMAC control-port helpers and PMKID support for
+   external authentication. (2f4abbb, e8df137)
  - event: Expose typed external-authentication details, including the
    action, SSID, BSSID, AKM suites, optional MLD address, and the complete
    message. (9945297)
  - event: Expose CONNECT timeout state and the driver timeout reason.
-   (05e1c1e)
- - connect: Add FullMAC control-port helpers and an external-auth PMKID
-   builder. (ca1e0fa, b69a044)
+   (b1366e1)
+ - event: Expose MLME timeout state for authentication and association,
+   reporting timed-out operations as failures. (4a8db54)
+ - feature: Preserve all extended-feature bits, unknown indices, and
+   future bitmap growth. (d3305f4)
 
 ### Bug fixes
  - event: Normalize the legacy big-endian SAE AKM encoding used by
-   external-authentication events. (9d3154d)
+   external-authentication events. (b030721)
+ - event: Return errors for malformed and unexpected messages instead of
+   silently dropping them, and include stored request failure details.
+   (746955e, f8e1998)
+ - error: Redact secret-bearing attributes and request data before storing
+   errors. (2ab9e39)
+ - survey: Preserve both RX and TX attributes. (5ecc951)
+ - wifi7: Accept all kernel EHT MCS/NSS set sizes. (3d270c6)
 
 ## [0.9.0] - 2026-11-04
 ### Breaking changes
