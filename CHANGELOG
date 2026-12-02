@@ -1,6 +1,9 @@
 # Changelog
 ## [Unreleased]
 ### New features
+ - Move nl80211 packet parsing and emitting into the
+   `netlink-packet-nl80211` crate while keeping the existing public types
+   re-exported from this crate.
  - event: Expose typed external-authentication details, including the
    action, SSID, BSSID, AKM suites, optional MLD address, and the complete
    message. (9945297)

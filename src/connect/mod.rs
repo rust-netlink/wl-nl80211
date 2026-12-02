@@ -8,7 +8,6 @@ mod frame;
 mod handle;
 mod pmksa;
 mod request;
-mod types;
 
 pub use self::assoc::{Nl80211Associate, Nl80211AssociateRequest};
 pub use self::auth::{Nl80211Authenticate, Nl80211AuthenticateRequest};
@@ -26,7 +25,3 @@ pub use self::pmksa::{
     Nl80211Pmk, Nl80211Pmksa, Nl80211SetPmkRequest, Nl80211SetPmksaRequest,
 };
 pub use self::request::{Nl80211Connect, Nl80211ConnectRequest};
-pub use self::types::{
-    Nl80211AuthType, Nl80211ExternalAuthAction, Nl80211UseMfp,
-    Nl80211WpaVersions,
-};
