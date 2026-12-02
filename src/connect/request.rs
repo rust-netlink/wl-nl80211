@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 use futures_core::TryStream;
-use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST, Nla};
+use netlink_packet_core::{EthernetProtocol, NLM_F_ACK, NLM_F_REQUEST, Nla};
 use netlink_packet_generic::GenlMessage;
 
 use crate::{
@@ -88,6 +88,22 @@ impl Nl80211AttrsBuilder<Nl80211Connect> {
     /// Management frame protection (IEEE 802.11w) mode.
     pub fn use_mfp(self, mfp: Nl80211UseMfp) -> Self {
         self.replace(Nl80211Attr::UseMfp(mfp))
+    }
+
+    /// Indicate that userspace controls the IEEE 802.1X port
+    /// (`NL80211_ATTR_CONTROL_PORT`).
+    pub fn control_port(self, enable: bool) -> Self {
+        if enable {
+            self.replace(Nl80211Attr::ControlPort)
+        } else {
+            self.remove(Nl80211Attr::ControlPort.kind())
+        }
+    }
+
+    /// Ethernet protocol of the control port frames (normally
+    /// [`EthernetProtocol::Pae`], `ETH_P_PAE` = 0x888E).
+    pub fn control_port_ethertype(self, ethertype: EthernetProtocol) -> Self {
+        self.replace(Nl80211Attr::ControlPortEthertype(ethertype))
     }
 
     /// Request that EAPOL (802.1X) control port frames are sent/received over
