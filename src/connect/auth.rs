@@ -15,8 +15,9 @@ use crate::{
 /// This is the SME-in-userspace path: the caller performs the authentication
 /// (e.g. SAE) and hands the result to the kernel. For WPA3-Personal the
 /// commit / confirm bodies are delivered via
-/// [`auth_data`](Self::auth_data) with [`auth_type`](Self::auth_type) set to
-/// [`Nl80211AuthType::Sae`]; for open (no-encryption) networks use
+/// [`auth_data`](Nl80211AttrsBuilder::<Nl80211Authenticate>::auth_data) with
+/// [`auth_type`](Nl80211AttrsBuilder::<Nl80211Authenticate>::auth_type) set
+/// to [`Nl80211AuthType::Sae`]; for open (no-encryption) networks use
 /// [`Nl80211AuthType::OpenSystem`] without auth data.
 #[derive(Debug)]
 pub struct Nl80211Authenticate;

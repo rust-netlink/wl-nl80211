@@ -239,8 +239,8 @@ impl Ieee80211AuthFrame {
     const MIN_FRAME_LEN: usize = 30;
     /// Parse an Authentication management frame from its raw bytes.
     ///
-    /// Returns an error when the frame is shorter than
-    /// [`MIN_FRAME_LEN`](Self::MIN_FRAME_LEN) bytes.
+    /// Returns an error when the frame is shorter than `MIN_FRAME_LEN`
+    /// bytes.
     pub fn parse(data: &[u8]) -> Result<Self, DecodeError> {
         if data.len() < Self::MIN_FRAME_LEN {
             return Err(DecodeError::from(format!(

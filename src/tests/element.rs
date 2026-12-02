@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::{Emitable, Parseable};
+use netlink_packet_core::Emitable;
 
 use crate::element::{Ieee80211ElementCountry, Ieee80211ElementSubBand};
 use crate::{

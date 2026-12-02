@@ -3,7 +3,7 @@
 // IEEE 802.11 SSIDs contain 0..32 arbitrary octets. The parser must retain
 // those octets verbatim while exposing a UTF-8 view only when one exists.
 
-use netlink_packet_core::{Emitable, Nla, Parseable, ParseableParametrized};
+use netlink_packet_core::{Emitable, Nla, ParseableParametrized};
 use netlink_packet_generic::GenlHeader;
 
 use crate::{

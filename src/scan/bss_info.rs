@@ -110,8 +110,8 @@ pub enum Nl80211BssInfo {
     Capability(Ieee80211CapabilityInfo),
     /// Considering this information element is provided by WIFI hardware
     /// vendor which might provide malformed data causing parsing error, we
-    /// only store unparsed Information Elements(IEs) here, please parsed by
-    /// [Ieee80211Elements::parse()]
+    /// only store unparsed Information Elements(IEs) here. Use
+    /// [`crate::Ieee80211Elements::parse()`] to parse them.
     RawInformationElements(Vec<u8>),
     SignalMbm(i32),
     SignalUnspec(u8),
@@ -119,15 +119,15 @@ pub enum Nl80211BssInfo {
     SeenMsAgo(u32),
     /// Considering this information element is provided by WIFI hardware
     /// vendor which might provide malformed data causing parsing error, we
-    /// only store unparsed beacon Information Elements(IEs) here, please
-    /// parsed by [Ieee80211Elements::parse()]
+    /// only store unparsed beacon Information Elements(IEs) here. Use
+    /// [`crate::Ieee80211Elements::parse()`] to parse them.
     RawBeaconInformationElements(Vec<u8>),
     ChanWidth(u32),
     BeaconTsf(u64),
     /// Considering this information element is provided by WIFI hardware
     /// vendor which might provide malformed data causing parsing error, we
-    /// only store unparsed probe response Information Elements(IEs) here,
-    /// please parsed by [Ieee80211Elements::parse()]
+    /// only store unparsed probe response Information Elements(IEs) here.
+    /// Use [`crate::Ieee80211Elements::parse()`] to parse them.
     RawProbeResponseInformationElements(Vec<u8>),
     /// `CLOCK_BOOTTIME` timestamp when this entry was last updated by a
     /// received frame. The value is expected to be accurate to about 10ms.

@@ -20,6 +20,15 @@ pub struct Ieee80211Elements(pub Vec<Ieee80211Element>);
 
 impl<T: AsRef<[u8]> + ?Sized> Parseable<T> for Ieee80211Elements {
     fn parse(buf: &T) -> Result<Self, DecodeError> {
+        Self::parse(buf)
+    }
+}
+
+impl Ieee80211Elements {
+    /// Parse a sequence of information elements.
+    pub fn parse<T: AsRef<[u8]> + ?Sized>(
+        buf: &T,
+    ) -> Result<Self, DecodeError> {
         let buf = buf.as_ref();
         let mut offset = 0;
         let mut ret = Vec::new();
@@ -34,9 +43,7 @@ impl<T: AsRef<[u8]> + ?Sized> Parseable<T> for Ieee80211Elements {
         }
         Ok(Self(ret))
     }
-}
 
-impl Ieee80211Elements {
     pub fn buffer_len(&self) -> usize {
         self.0.iter().map(Ieee80211Element::buffer_len).sum()
     }
@@ -293,6 +300,15 @@ impl Ieee80211Element {
 }
 
 impl Ieee80211Element {
+    /// Parse one complete information element.
+    pub fn parse<T: AsRef<[u8]> + ?Sized>(
+        buf: &T,
+    ) -> Result<Self, DecodeError> {
+        let buf = buf.as_ref();
+        let (header, body) = Ieee80211ElementBuffer::split(buf)?;
+        Self::parse_body(header, body)
+    }
+
     pub fn buffer_len(&self) -> usize {
         Ieee80211ElementBuffer::LEN + self.length() as usize
     }
@@ -300,9 +316,7 @@ impl Ieee80211Element {
 
 impl<T: AsRef<[u8]> + ?Sized> Parseable<T> for Ieee80211Element {
     fn parse(buf: &T) -> Result<Self, DecodeError> {
-        let buf = buf.as_ref();
-        let (header, body) = Ieee80211ElementBuffer::split(buf)?;
-        Self::parse_body(header, body)
+        Self::parse(buf)
     }
 }
 

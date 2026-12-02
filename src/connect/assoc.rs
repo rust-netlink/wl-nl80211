@@ -13,8 +13,9 @@ use crate::{
 /// Helper to build the attribute list for a `NL80211_CMD_ASSOCIATE` request.
 ///
 /// Typically used right after a successful [`crate::Nl80211Authenticate`]
-/// exchange. The RSN information element (via [`ie`](Self::ie)) must match
-/// the one used in the 4-way handshake, as the AP verifies the consistency.
+/// exchange. The RSN information element (via
+/// [`ie`](Nl80211AttrsBuilder::<Nl80211Associate>::ie)) must match the one
+/// used in the 4-way handshake, as the AP verifies the consistency.
 #[derive(Debug)]
 pub struct Nl80211Associate;
 
