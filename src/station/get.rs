@@ -4,7 +4,7 @@ use futures_core::TryStream;
 use netlink_packet_core::{NLM_F_DUMP, NLM_F_REQUEST};
 use netlink_packet_generic::GenlMessage;
 
-use crate::mac::ETH_ALEN;
+use crate::ETH_ALEN;
 use crate::{
     Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Handle, Nl80211Message,
     nl80211_execute,

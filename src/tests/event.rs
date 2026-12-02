@@ -315,8 +315,8 @@ fn test_parse_assoc_resp_frame() {
     );
     assert_eq!(Ieee80211StatusCode::UnspecifiedFailure, frame.status_code);
     // remains = AID(2) followed by the response IEs.
-    assert_eq!(28, frame.remains.len());
-    assert_eq!(&frame.remains[2..5], &[0x01, 0x08, 0x82]);
+    assert_eq!(28, frame.remains().len());
+    assert_eq!(&frame.remains()[2..5], &[0x01, 0x08, 0x82]);
 }
 
 // NL80211_CMD_ASSOCIATE event carrying a rejected (Re)Association Response:

@@ -3,13 +3,12 @@
 use genetlink::RawGenlMessage;
 use netlink_packet_core::{NetlinkMessage, NetlinkPayload, Nla};
 
-use crate::event_status::{Ieee80211ReasonCode, Ieee80211StatusCode};
 use crate::{
     ETH_ALEN, Ieee80211AkmSuite, Ieee80211AssocRespFrame, Ieee80211AuthFrame,
-    Ieee80211EapolFrame, Ieee80211Frame, Nl80211Attr, Nl80211Command,
-    Nl80211CqmRssiEvent, Nl80211Error, Nl80211ExternalAuthAction,
-    Nl80211Message, Nl80211RekeyData, Nl80211Ssid,
-    Nl80211WowlanTriggersSupport, Nl80211WowlanWakeup,
+    Ieee80211EapolFrame, Ieee80211Frame, Ieee80211ReasonCode,
+    Ieee80211StatusCode, Nl80211Attr, Nl80211Command, Nl80211CqmRssiEvent,
+    Nl80211Error, Nl80211ExternalAuthAction, Nl80211Message, Nl80211RekeyData,
+    Nl80211Ssid, Nl80211WowlanTriggersSupport, Nl80211WowlanWakeup,
 };
 
 /// `NL80211_CMD_AUTHENTICATE` event.
@@ -302,7 +301,7 @@ fn parse_external_auth(msg: Nl80211Message) -> Nl80211Event {
         .collect();
     let mld_address = msg.attributes.iter().find_map(|attr| match attr {
         Nl80211Attr::Other(nla)
-            if nla.kind() == crate::attr::NL80211_ATTR_MLD_ADDR =>
+            if nla.kind() == crate::NL80211_ATTR_MLD_ADDR =>
         {
             nla.value().try_into().ok()
         }
@@ -428,6 +427,7 @@ fn wowlan_wakeup_from_support(
         | Nl80211WowlanTriggersSupport::GtkRekeySupported
         | Nl80211WowlanTriggersSupport::NetDetect(_)
         | Nl80211WowlanTriggersSupport::TcpConnection(_) => None,
+        _ => None,
     }
 }
 
@@ -565,7 +565,7 @@ fn parse_associate(msg: &Nl80211Message) -> Nl80211Event {
     let ies = attr_ie(msg).or_else(|| {
         assoc_frame
             .as_ref()
-            .map(|frame| frame.remains.get(2..).unwrap_or_default().to_vec())
+            .map(|frame| frame.remains().get(2..).unwrap_or_default().to_vec())
     });
 
     Nl80211Event::Associated(Nl80211EventAssociated {
