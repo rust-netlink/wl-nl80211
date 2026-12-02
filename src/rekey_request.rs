@@ -71,10 +71,7 @@ impl Nl80211RekeyOffloadRequestBuilder {
     /// Build the attribute list for a `NL80211_CMD_SET_REKEY_OFFLOAD`
     /// request.
     pub fn build(self) -> Vec<Nl80211Attr> {
-        // `Ieee80211AkmSuite` stores the 802.11 element byte-order; the
-        // netlink `NL80211_REKEY_DATA_AKM` attribute expects the kernel's
-        // u32 (OUI in the high bytes), so swap.
-        let akm = u32::from(self.akm).swap_bytes();
+        let akm = u32::from(self.akm);
         vec![
             Nl80211Attr::IfIndex(self.if_index),
             Nl80211Attr::RekeyData(vec![

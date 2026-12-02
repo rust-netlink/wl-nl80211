@@ -47,9 +47,10 @@ use crate::{
     Nl80211IfTypeExtCapas, Nl80211IfaceComb, Nl80211IfaceFrameType,
     Nl80211InterfaceType, Nl80211InterfaceTypes, Nl80211KeyAttr,
     Nl80211MloLink, Nl80211RekeyData, Nl80211ScanFlags, Nl80211SchedScanMatch,
-    Nl80211SchedScanPlan, Nl80211StationFlagUpdate, Nl80211StationFlags,
-    Nl80211StationInfo, Nl80211SurveyInfo, Nl80211TransmitQueueStat,
-    Nl80211UseMfp, Nl80211WowlanTriggersSupport, Nl80211WpaVersions,
+    Nl80211SchedScanPlan, Nl80211Ssid, Nl80211StationFlagUpdate,
+    Nl80211StationFlags, Nl80211StationInfo, Nl80211SurveyInfo,
+    Nl80211TransmitQueueStat, Nl80211UseMfp, Nl80211WowlanTriggersSupport,
+    Nl80211WpaVersions,
     scan::{NestedIndexedNlaList, Nla80211ScanFreqNlas, Nla80211ScanSsidNlas},
     wiphy::Nl80211Commands,
 };
@@ -67,24 +68,9 @@ fn parse_cipher_suites(
     Ok(payload
         .chunks_exact(4)
         .map(|c| {
-            // The kernel carries cipher-suite selectors as a *native-endian*
-            // u32 of the IEEE 802.11 OUI-based constant (e.g. `0x000fac04`
-            // for CCMP-128, see `WLAN_CIPHER_SUITE_CCMP`). `from_ne_bytes`
-            // recovers that constant regardless of host endianness: on
-            // little-endian the wire bytes `[0x04, 0xac, 0x0f, 0x00]` and on
-            // big-endian `[0x00, 0x0f, 0xac, 0x04]` both decode to
-            // `0x000fac04`.
-            //
-            // `.swap_bytes()` is then required because `Ieee80211CipherSuite`
-            // (from element.rs) does NOT store the kernel constant: its u32 is
-            // the byte-reverse of it (`0x04ac0f00` = `IEEE_80211_OUI |
-            // (4 << 24)`), because that type derives its value from the
-            // information-element selector `[00, 0f, ac, 04]` read as
-            // little-endian. Swapping bridges the kernel constant
-            // (`0x000fac04`) and our internal representation (`0x04ac0f00`).
-            Ieee80211CipherSuite::from(
-                u32::from_ne_bytes([c[0], c[1], c[2], c[3]]).swap_bytes(),
-            )
+            Ieee80211CipherSuite::from(u32::from_ne_bytes(
+                c.try_into().expect("cipher suite chunk is four bytes"),
+            ))
         })
         .collect())
 }
@@ -102,15 +88,9 @@ fn parse_akm_suites(
     Ok(payload
         .chunks_exact(4)
         .map(|c| {
-            // AKM-suite selectors use the same wire encoding as cipher
-            // suites: a native-endian u32 of the kernel's OUI-based constant
-            // (e.g. `0x000fac08` for SAE). `.swap_bytes()` converts that
-            // constant to `Ieee80211AkmSuite`'s byte-reversed internal
-            // representation (`0x08ac0f00` = `IEEE_80211_OUI | (8 << 24)`).
-            // See `parse_cipher_suites` for the full rationale.
-            Ieee80211AkmSuite::from(
-                u32::from_ne_bytes([c[0], c[1], c[2], c[3]]).swap_bytes(),
-            )
+            Ieee80211AkmSuite::from(u32::from_ne_bytes(
+                c.try_into().expect("AKM suite chunk is four bytes"),
+            ))
         })
         .collect())
 }
@@ -536,15 +516,8 @@ pub enum Nl80211Attr {
     CenterFreq1(u32),
     CenterFreq2(u32),
     WiphyTxPowerLevel(u32),
-    /// SSID as a string, used when building a message. The parser always
-    /// stores a received SSID as [Nl80211Attr::SsidRaw] and adds this
-    /// attribute as well when the SSID octets are valid UTF-8. When both are
-    /// present only the raw attribute is emitted.
-    Ssid(String),
-    /// SSID raw octets, stored verbatim. IEEE 802.11 allows any octets in
-    /// the SSID, so the parser always stores the octets here instead of
-    /// converting them to a string which could fail.
-    SsidRaw(Vec<u8>),
+    /// SSID octets.
+    Ssid(Nl80211Ssid),
     /// Beacon interval in TUs (`NL80211_ATTR_BEACON_INTERVAL`).
     BeaconInterval(u32),
     /// DTIM period for beaconing (`NL80211_ATTR_DTIM_PERIOD`).
@@ -678,16 +651,8 @@ pub enum Nl80211Attr {
     MaxHwTimestampPeers(u16),
     /// Basic Service Set (BSS)
     Bss(Vec<Nl80211BssInfo>),
-    /// SSIDs to probe for during an active scan, used when building a
-    /// message. The parser always stores received scan SSIDs as
-    /// [Nl80211Attr::ScanSsidsRaw] and adds this attribute as well when
-    /// every SSID is valid UTF-8. When both are present only the raw
-    /// attribute is emitted.
-    ScanSsids(Vec<String>),
-    /// SSIDs raw octets, stored verbatim. IEEE 802.11 allows any octets in
-    /// the SSID, so the parser always stores the octets here instead of
-    /// converting them to strings which could fail.
-    ScanSsidsRaw(Vec<Vec<u8>>),
+    /// SSIDs to probe for during an active scan.
+    ScanSsids(Vec<Nl80211Ssid>),
     ScanFlags(Nl80211ScanFlags),
     MeasurementDuration(u16),
     /// Scan interval in millisecond(ms)
@@ -858,7 +823,7 @@ impl Nla for Nl80211Attr {
             Self::CenterFreq1(_) => NL80211_ATTR_CENTER_FREQ1,
             Self::CenterFreq2(_) => NL80211_ATTR_CENTER_FREQ2,
             Self::WiphyTxPowerLevel(_) => NL80211_ATTR_WIPHY_TX_POWER_LEVEL,
-            Self::Ssid(_) | Self::SsidRaw(_) => NL80211_ATTR_SSID,
+            Self::Ssid(_) => NL80211_ATTR_SSID,
             Self::BeaconInterval(_) => NL80211_ATTR_BEACON_INTERVAL,
             Self::DtimPeriod(_) => NL80211_ATTR_DTIM_PERIOD,
             Self::BeaconHead(_) => NL80211_ATTR_BEACON_HEAD,
@@ -960,9 +925,7 @@ impl Nla for Nl80211Attr {
             Self::MaxNumAkmSuites(_) => NL80211_ATTR_MAX_NUM_AKM_SUITES,
             Self::MaxHwTimestampPeers(_) => NL80211_ATTR_MAX_HW_TIMESTAMP_PEERS,
             Self::Bss(_) => NL80211_ATTR_BSS,
-            Self::ScanSsids(_) | Self::ScanSsidsRaw(_) => {
-                NL80211_ATTR_SCAN_SSIDS
-            }
+            Self::ScanSsids(_) => NL80211_ATTR_SCAN_SSIDS,
             Self::ScanFlags(_) => NL80211_ATTR_SCAN_FLAGS,
             Self::MeasurementDuration(_) => NL80211_ATTR_MEASUREMENT_DURATION,
             Self::SchedScanInterval(_) => NL80211_ATTR_SCHED_SCAN_INTERVAL,
@@ -1063,9 +1026,6 @@ impl Nla for Nl80211Attr {
             Self::Ssid(s) => {
                 out.extend_from_slice(s.as_bytes());
             }
-            Self::SsidRaw(s) => {
-                out.extend_from_slice(s);
-            }
             Self::BeaconInterval(d) => append_u32(out, *d),
             Self::DtimPeriod(d) => append_u32(out, *d),
             Self::BeaconHead(b)
@@ -1116,16 +1076,8 @@ impl Nla for Nl80211Attr {
             | Self::MaxNumPmkids(d)
             | Self::PmkReauthThreshold(d) => out.push(*d),
             Self::CipherSuites(suits) => {
-                // `.swap_bytes()` converts our byte-reversed internal value
-                // (`0x04ac0f00` for CCMP-128) back to the kernel's OUI
-                // constant (`0x000fac04`); `to_ne_bytes` then lays it out in
-                // native order to match the kernel's `nla_put_u32` wire format
-                // on any host. See `parse_cipher_suites` for the full
-                // rationale.
                 for c in suits.iter() {
-                    out.extend_from_slice(
-                        &u32::from(*c).swap_bytes().to_ne_bytes(),
-                    );
+                    append_u32(out, u32::from(*c));
                 }
             }
             Self::SupportedIftypes(s) => s.as_slice().emit(out)?,
@@ -1163,9 +1115,6 @@ impl Nla for Nl80211Attr {
             Self::ScanSsids(v) => {
                 Nla80211ScanSsidNlas::from(v).as_slice().emit(out)?
             }
-            Self::ScanSsidsRaw(v) => {
-                Nla80211ScanSsidNlas::from(v).as_slice().emit(out)?
-            }
             Self::ScanFlags(v) => v.emit(out)?,
             Self::ScanFrequencies(v) => {
                 Nla80211ScanFreqNlas::from(v).as_slice().emit(out)?
@@ -1193,27 +1142,14 @@ impl Nla for Nl80211Attr {
             | Self::SocketOwner
             | Self::ControlPortNoEncrypt => (),
             Self::CiphersPairwise(suits) => {
-                // `.swap_bytes()` converts our byte-reversed internal value
-                // (`0x04ac0f00`) back to the kernel's OUI constant
-                // (`0x000fac04`); `to_ne_bytes` then lays it out in native
-                // order to match the kernel's `nla_put_u32` wire format on any
-                // host. See `parse_cipher_suites` for the full rationale.
                 for c in suits.iter() {
-                    out.extend_from_slice(
-                        &u32::from(*c).swap_bytes().to_ne_bytes(),
-                    );
+                    append_u32(out, u32::from(*c));
                 }
             }
-            // Same byte-swap + native-order encoding as the pairwise ciphers.
-            Self::CipherGroup(c) => {
-                out.extend_from_slice(&u32::from(*c).swap_bytes().to_ne_bytes())
-            }
+            Self::CipherGroup(c) => append_u32(out, u32::from(*c)),
             Self::AkmSuites(suits) => {
-                // Same byte-swap + native-order encoding as cipher suites.
                 for a in suits.iter() {
-                    out.extend_from_slice(
-                        &u32::from(*a).swap_bytes().to_ne_bytes(),
-                    );
+                    append_u32(out, u32::from(*a));
                 }
             }
             Self::Bssid(d) | Self::PrevBssid(d) => out.extend_from_slice(d),
@@ -1362,7 +1298,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for Nl80211Attr {
                 // store the octets verbatim: IEEE 802.11 does not require
                 // the SSID to be valid UTF-8, converting it to a string
                 // must not fail the whole message.
-                Self::SsidRaw(payload.to_vec())
+                Self::Ssid(Nl80211Ssid::from(payload))
             }
             NL80211_ATTR_BEACON_INTERVAL => {
                 let err_msg = format!(
@@ -1820,9 +1756,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for Nl80211Attr {
                 // Each child NLA holds SSID octets verbatim, IEEE 802.11
                 // does not require the SSID to be valid UTF-8, converting
                 // it to a string must not fail the whole message.
-                Self::ScanSsidsRaw(
-                    Nla80211ScanSsidNlas::parse(payload)?.raw_ssids(),
-                )
+                Self::ScanSsids(Nla80211ScanSsidNlas::parse(payload)?.ssids())
             }
             NL80211_ATTR_SCAN_FLAGS => {
                 Self::ScanFlags(Nl80211ScanFlags::parse(payload)?)
@@ -1922,12 +1856,8 @@ impl<'a> Parseable<NlaBuffer<'a>> for Nl80211Attr {
                     )
                     .into());
                 }
-                // `.swap_bytes()` bridges the kernel's native-endian OUI
-                // constant and our byte-reversed representation; see
-                // `parse_cipher_suites` for the full rationale.
                 Self::CipherGroup(Ieee80211CipherSuite::from(
-                    u32::from_ne_bytes(payload.try_into().unwrap())
-                        .swap_bytes(),
+                    u32::from_ne_bytes(payload.try_into().unwrap()),
                 ))
             }
             NL80211_ATTR_AKM_SUITES => {

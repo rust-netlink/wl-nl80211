@@ -10,7 +10,8 @@ use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout, Unaligned};
 
 use crate::{
     Ieee80211ElementHeCap, Ieee80211ElementHtCap, Ieee80211ElementVhtCap,
-    bytes::{append_u16_le, append_u32_le, parse_u16_le},
+    Nl80211Ssid,
+    bytes::{append_u16_le, append_u32_be, parse_u16_le},
 };
 
 /// [Ieee80211Elements] Vec
@@ -28,14 +29,8 @@ impl<T: AsRef<[u8]> + ?Sized> Parseable<T> for Ieee80211Elements {
             Ieee80211ElementBuffer::split(&buf[offset..])
         {
             let element = Ieee80211Element::parse_body(header, body)?;
-            let view = ssid_string_view(&element);
             offset += header.buffer_len();
             ret.push(element);
-            // A received SSID is always stored raw, the `Ssid` string view
-            // of it is added as well when the octets are valid UTF-8.
-            if let Some(view) = view {
-                ret.push(view);
-            }
         }
         Ok(Self(ret))
     }
@@ -43,49 +38,16 @@ impl<T: AsRef<[u8]> + ?Sized> Parseable<T> for Ieee80211Elements {
 
 impl Ieee80211Elements {
     pub fn buffer_len(&self) -> usize {
-        self.0
-            .iter()
-            .filter(|element| !ssid_string_is_overridden(element, &self.0))
-            .map(|element| element.buffer_len())
-            .sum()
+        self.0.iter().map(Ieee80211Element::buffer_len).sum()
     }
 }
 
 impl Emitable for Ieee80211Elements {
     fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
-        for element in self
-            .0
-            .iter()
-            .filter(|element| !ssid_string_is_overridden(element, &self.0))
-        {
+        for element in &self.0 {
             element.emit(out)?;
         }
         Ok(())
-    }
-}
-
-/// The UTF-8 string view of a raw SSID element, `None` when the SSID octets
-/// are not valid UTF-8.
-fn ssid_string_view(element: &Ieee80211Element) -> Option<Ieee80211Element> {
-    match element {
-        Ieee80211Element::SsidRaw(ssid) => std::str::from_utf8(ssid)
-            .ok()
-            .map(|ssid| Ieee80211Element::Ssid(ssid.to_string())),
-        _ => None,
-    }
-}
-
-/// Whether `element` is the string form of an SSID `elements` also holds in
-/// its raw form: the raw element wins, the string one is not emitted.
-fn ssid_string_is_overridden(
-    element: &Ieee80211Element,
-    elements: &[Ieee80211Element],
-) -> bool {
-    match element {
-        Ieee80211Element::Ssid(_) => elements
-            .iter()
-            .any(|element| matches!(element, Ieee80211Element::SsidRaw(_))),
-        _ => false,
     }
 }
 
@@ -226,15 +188,8 @@ impl Ieee80211ElementBuffer {
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
 pub enum Ieee80211Element {
-    /// SSID as a string, used when building an element. A received SSID is
-    /// always stored as [Ieee80211Element::SsidRaw], this element is added
-    /// as well when the SSID octets are valid UTF-8. When both are present
-    /// only the raw element is emitted.
-    Ssid(String),
-    /// SSID raw octets, stored verbatim. IEEE 802.11 allows any octets in
-    /// the SSID, so the parser always stores the octets here instead of
-    /// converting them to a string which could fail.
-    SsidRaw(Vec<u8>),
+    /// SSID octets.
+    Ssid(Nl80211Ssid),
     /// Supported rates in units of 500 kb/s, if necessary rounded up to the
     /// next 500 kb/
     SupportedRatesAndSelectors(Vec<Ieee80211RateAndSelector>),
@@ -257,7 +212,7 @@ impl Ieee80211Element {
     /// The Element ID field of IEEE 802.11-2024 `Figure 9-208`.
     pub(crate) fn id(&self) -> u8 {
         match self {
-            Self::Ssid(_) | Self::SsidRaw(_) => ELEMENT_ID_SSID,
+            Self::Ssid(_) => ELEMENT_ID_SSID,
             Self::SupportedRatesAndSelectors(_) => ELEMENT_ID_SUPPORTED_RATES,
             Self::Channel(_) => ELEMENT_ID_CHANNEL,
             Self::Country(_) => ELEMENT_ID_COUNTRY,
@@ -274,8 +229,7 @@ impl Ieee80211Element {
     /// The Length field of IEEE 802.11-2024 `Figure 9-208`.
     pub(crate) fn length(&self) -> u8 {
         match self {
-            Self::Ssid(v) => v.len() as u8,
-            Self::SsidRaw(v) => v.len() as u8,
+            Self::Ssid(v) => v.as_bytes().len() as u8,
             Self::SupportedRatesAndSelectors(v) => v.len() as u8,
             Self::Channel(_) => 1,
             Self::Country(v) => v.buffer_len() as u8,
@@ -302,7 +256,7 @@ impl Ieee80211Element {
             // IEEE 802.11 SSID holds 0..32 arbitrary octets, store the
             // octets verbatim: the SSID is not required to be valid UTF-8,
             // converting it to a string must not fail the element list.
-            ELEMENT_ID_SSID => Self::SsidRaw(body.to_vec()),
+            ELEMENT_ID_SSID => Self::Ssid(Nl80211Ssid::from(body)),
             ELEMENT_ID_SUPPORTED_RATES => Self::SupportedRatesAndSelectors(
                 body.iter()
                     .map(|d| Ieee80211RateAndSelector::from(*d))
@@ -371,11 +325,8 @@ impl Emitable for Ieee80211Element {
         append_bytes(out, header.as_bytes());
         match self {
             Self::Ssid(s) => {
-                // IEEE 802.11-2020 indicate it is optional to have NULL
-                // terminator for this string.
                 append_bytes(out, s.as_bytes());
             }
-            Self::SsidRaw(s) => append_bytes(out, s.as_slice()),
             Self::SupportedRatesAndSelectors(v) => {
                 for rate in v {
                     append_u8(out, u8::from(*rate));
@@ -891,7 +842,7 @@ impl Emitable for Ieee80211ElementRsn {
     fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
         append_u16_le(out, self.version);
         if let Some(g) = self.group_cipher {
-            append_u32_le(out, u32::from(g));
+            append_u32_be(out, u32::from(g));
             if self.pairwise_ciphers.is_empty() {
                 if !self.akm_suits.is_empty()
                     || self.rsn_capbilities.is_some()
@@ -909,12 +860,12 @@ impl Emitable for Ieee80211ElementRsn {
             append_u16_le(out, self.pairwise_ciphers.len() as u16);
         }
         for cipher in self.pairwise_ciphers.iter() {
-            append_u32_le(out, u32::from(*cipher));
+            append_u32_be(out, u32::from(*cipher));
         }
         if !self.akm_suits.is_empty() {
             append_u16_le(out, self.akm_suits.len() as u16);
             for akm in self.akm_suits.as_slice() {
-                append_u32_le(out, u32::from(*akm));
+                append_u32_be(out, u32::from(*akm));
             }
         }
         if let Some(rsn_cap) = self.rsn_capbilities {
@@ -927,31 +878,33 @@ impl Emitable for Ieee80211ElementRsn {
                 append_bytes(out, &pmkid.0);
             }
             if let Some(c) = self.group_mgmt_cipher {
-                append_u32_le(out, u32::from(c));
+                append_u32_be(out, u32::from(c));
             }
         }
         Ok(())
     }
 }
 
-const IEEE_80211_OUI: u32 = 0x00ac0f00;
-const CIPHER_USE_GROUP: u32 = IEEE_80211_OUI;
-const CIPHER_WEP_40: u32 = IEEE_80211_OUI | 1 << 24;
-const CIPHER_TKIP: u32 = IEEE_80211_OUI | 2 << 24;
-const CIPHER_CCMP_128: u32 = IEEE_80211_OUI | 4 << 24;
-const CIPHER_WEP_104: u32 = IEEE_80211_OUI | 5 << 24;
-const CIPHER_BIP_CMAC_128: u32 = IEEE_80211_OUI | 6 << 24;
-const CIPHER_GROUP_ADDRESSED_TRAFFIC_NOT_ALLOWED: u32 =
-    IEEE_80211_OUI | 7 << 24;
-const CIPHER_GCMP_128: u32 = IEEE_80211_OUI | 8 << 24;
-const CIPHER_GCMP_256: u32 = IEEE_80211_OUI | 9 << 24;
-const CIPHER_CCMP_256: u32 = IEEE_80211_OUI | 10 << 24;
-const CIPHER_BIP_GMAC_128: u32 = IEEE_80211_OUI | 11 << 24;
-const CIPHER_BIP_GMAC_256: u32 = IEEE_80211_OUI | 12 << 24;
-const CIPHER_BIP_CMAC_256: u32 = IEEE_80211_OUI | 13 << 24;
+const fn suite(oui: u32, suite_type: u32) -> u32 {
+    (oui << 8) | suite_type
+}
+
+const CIPHER_USE_GROUP: u32 = suite(0x000fac, 0);
+const CIPHER_WEP_40: u32 = suite(0x000fac, 1);
+const CIPHER_TKIP: u32 = suite(0x000fac, 2);
+const CIPHER_CCMP_128: u32 = suite(0x000fac, 4);
+const CIPHER_WEP_104: u32 = suite(0x000fac, 5);
+const CIPHER_BIP_CMAC_128: u32 = suite(0x000fac, 6);
+const CIPHER_GROUP_ADDRESSED_TRAFFIC_NOT_ALLOWED: u32 = suite(0x000fac, 7);
+const CIPHER_GCMP_128: u32 = suite(0x000fac, 8);
+const CIPHER_GCMP_256: u32 = suite(0x000fac, 9);
+const CIPHER_CCMP_256: u32 = suite(0x000fac, 10);
+const CIPHER_BIP_GMAC_128: u32 = suite(0x000fac, 11);
+const CIPHER_BIP_GMAC_256: u32 = suite(0x000fac, 12);
+const CIPHER_BIP_CMAC_256: u32 = suite(0x000fac, 13);
 // WAPI SMS4 (OUI 00-14-72, suite type 1). Not part of IEEE 802.11-2024
 // Table 9-188; the Linux kernel defines it as `WLAN_CIPHER_SUITE_SMS4`.
-const CIPHER_SMS4: u32 = 0x01721400;
+const CIPHER_SMS4: u32 = suite(0x001472, 1);
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Default)]
 #[non_exhaustive]
@@ -1042,38 +995,38 @@ impl Ieee80211CipherSuite {
             )
             .into())
         } else {
-            Ok(u32::from_le_bytes([
+            Ok(u32::from_be_bytes([
                 payload[0], payload[1], payload[2], payload[3],
             ])
             .into())
         }
     }
 }
-const AKM_1X: u32 = IEEE_80211_OUI | 1 << 24;
-const AKM_PSK: u32 = IEEE_80211_OUI | 2 << 24;
-const AKM_FT_1X: u32 = IEEE_80211_OUI | 3 << 24;
-const AKM_FT_PSK: u32 = IEEE_80211_OUI | 4 << 24;
-const AKM_1X_SHA256: u32 = IEEE_80211_OUI | 5 << 24;
-const AKM_PSK_SHA256: u32 = IEEE_80211_OUI | 6 << 24;
-const AKM_TDLS: u32 = IEEE_80211_OUI | 7 << 24;
-const AKM_SAE: u32 = IEEE_80211_OUI | 8 << 24;
-const AKM_FT_SAE: u32 = IEEE_80211_OUI | 9 << 24;
-const AKM_AP_PEER_KEY: u32 = IEEE_80211_OUI | 10 << 24;
-const AKM_1X_SUITB: u32 = IEEE_80211_OUI | 11 << 24;
-const AKM_1X_CNSA: u32 = IEEE_80211_OUI | 12 << 24;
-const AKM_FT_1X_SHA384_SUITE_B: u32 = IEEE_80211_OUI | 13 << 24;
-const AKM_FILS_SHA256_AES_SIV256_OR_1X: u32 = IEEE_80211_OUI | 14 << 24;
-const AKM_FILS_SHA384_AES_SIV512_OR_1X: u32 = IEEE_80211_OUI | 15 << 24;
-const AKM_FT_FILS_SHA256_AES_SIV256_OR_1X: u32 = IEEE_80211_OUI | 16 << 24;
-const AKM_FT_FILS_SHA384_AES_SIV512_OR_1X: u32 = IEEE_80211_OUI | 17 << 24;
-const AKM_OWE: u32 = IEEE_80211_OUI | 18 << 24;
-const AKM_FT_PSK_SHA384: u32 = IEEE_80211_OUI | 19 << 24;
-const AKM_PSK_SHA384: u32 = IEEE_80211_OUI | 20 << 24;
-const AKM_PASN: u32 = IEEE_80211_OUI | 21 << 24;
-const AKM_FT_1X_SHA384: u32 = IEEE_80211_OUI | 22 << 24;
-const AKM_1X_SHA384: u32 = IEEE_80211_OUI | 23 << 24;
-const AKM_SAE_GROUP_HASH: u32 = IEEE_80211_OUI | 24 << 24;
-const AKM_FT_SAE_GROUP_HASH: u32 = IEEE_80211_OUI | 25 << 24;
+const AKM_1X: u32 = suite(0x000fac, 1);
+const AKM_PSK: u32 = suite(0x000fac, 2);
+const AKM_FT_1X: u32 = suite(0x000fac, 3);
+const AKM_FT_PSK: u32 = suite(0x000fac, 4);
+const AKM_1X_SHA256: u32 = suite(0x000fac, 5);
+const AKM_PSK_SHA256: u32 = suite(0x000fac, 6);
+const AKM_TDLS: u32 = suite(0x000fac, 7);
+const AKM_SAE: u32 = suite(0x000fac, 8);
+const AKM_FT_SAE: u32 = suite(0x000fac, 9);
+const AKM_AP_PEER_KEY: u32 = suite(0x000fac, 10);
+const AKM_1X_SUITB: u32 = suite(0x000fac, 11);
+const AKM_1X_CNSA: u32 = suite(0x000fac, 12);
+const AKM_FT_1X_SHA384_SUITE_B: u32 = suite(0x000fac, 13);
+const AKM_FILS_SHA256_AES_SIV256_OR_1X: u32 = suite(0x000fac, 14);
+const AKM_FILS_SHA384_AES_SIV512_OR_1X: u32 = suite(0x000fac, 15);
+const AKM_FT_FILS_SHA256_AES_SIV256_OR_1X: u32 = suite(0x000fac, 16);
+const AKM_FT_FILS_SHA384_AES_SIV512_OR_1X: u32 = suite(0x000fac, 17);
+const AKM_OWE: u32 = suite(0x000fac, 18);
+const AKM_FT_PSK_SHA384: u32 = suite(0x000fac, 19);
+const AKM_PSK_SHA384: u32 = suite(0x000fac, 20);
+const AKM_PASN: u32 = suite(0x000fac, 21);
+const AKM_FT_1X_SHA384: u32 = suite(0x000fac, 22);
+const AKM_1X_SHA384: u32 = suite(0x000fac, 23);
+const AKM_SAE_GROUP_HASH: u32 = suite(0x000fac, 24);
+const AKM_FT_SAE_GROUP_HASH: u32 = suite(0x000fac, 25);
 
 /// Authentication Key Management Suite
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -1203,7 +1156,7 @@ impl Ieee80211AkmSuite {
             )
             .into())
         } else {
-            Ok(u32::from_le_bytes([
+            Ok(u32::from_be_bytes([
                 payload[0], payload[1], payload[2], payload[3],
             ])
             .into())

@@ -10,9 +10,9 @@ use netlink_packet_core::{EthernetProtocol, Nla, NlasIterator, Parseable};
 
 use crate::{
     NL80211_HIDDEN_SSID_NOT_IN_USE, Nl80211Attr, Nl80211AuthType,
-    Nl80211Command, Nl80211StartAp, Nl80211StationAdd, Nl80211StationDel,
-    Nl80211StationFlagUpdate, Nl80211StationFlags, Nl80211StationSet,
-    Nl80211StopAp,
+    Nl80211Command, Nl80211Ssid, Nl80211StartAp, Nl80211StationAdd,
+    Nl80211StationDel, Nl80211StationFlagUpdate, Nl80211StationFlags,
+    Nl80211StationSet, Nl80211StopAp,
 };
 
 fn emit(attr: &Nl80211Attr) -> Vec<u8> {
@@ -110,7 +110,9 @@ fn test_captured_start_ap_request() {
     assert!(attrs.contains(&Nl80211Attr::IfIndex(571)));
     assert!(attrs.contains(&Nl80211Attr::BeaconInterval(100)));
     assert!(attrs.contains(&Nl80211Attr::DtimPeriod(2)));
-    assert!(attrs.contains(&Nl80211Attr::SsidRaw(b"Test-WIFI".to_vec())));
+    assert!(attrs.contains(&Nl80211Attr::Ssid(Nl80211Ssid::from(
+        b"Test-WIFI".as_slice()
+    ))));
     assert!(
         attrs
             .contains(&Nl80211Attr::HiddenSsid(NL80211_HIDDEN_SSID_NOT_IN_USE))

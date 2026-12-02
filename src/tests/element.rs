@@ -10,7 +10,7 @@ use crate::{
     Ieee80211ElementBuffer, Ieee80211ElementCountryEnvironment,
     Ieee80211ElementCountryTriplet, Ieee80211ElementRsn,
     Ieee80211ElementRsnExt, Ieee80211RateAndSelector, Ieee80211RsnCapbilities,
-    Ieee80211RsnExtCapbilities, ap_rsne_supports_ext_key_id,
+    Ieee80211RsnExtCapbilities, Nl80211Ssid, ap_rsne_supports_ext_key_id,
     ap_rsne_supports_ocv, ap_rsnxe_supports_sae_h2e, ap_supports_btm,
     ap_supports_rm_neighbor_report, find_ie, find_ie_pos, ft_psk_ie_cipher,
     ft_sae_ie_cipher, ftie_auth_request, ie_at, mdie, parse_ftie,
@@ -22,15 +22,22 @@ use crate::{
 
 #[test]
 fn ssid() {
-    // The string variant is only for building, the parser stores the SSID
-    // octets raw.
-    let val: Ieee80211Element = Ieee80211Element::Ssid("test-ssid".to_owned());
+    let val: Ieee80211Element =
+        Ieee80211Element::Ssid(Nl80211Ssid::from("test-ssid"));
     let mut buffer = Vec::new();
     val.emit(&mut buffer).unwrap();
+    assert_eq!(<Ieee80211Element>::parse(&buffer).unwrap(), val);
+}
+
+#[test]
+fn suite_values_match_kernel_constants() {
+    assert_eq!(0x000fac04, u32::from(Ieee80211CipherSuite::Ccmp128));
     assert_eq!(
-        <Ieee80211Element>::parse(&buffer).unwrap(),
-        Ieee80211Element::SsidRaw(b"test-ssid".to_vec()),
+        Ieee80211CipherSuite::Ccmp128,
+        Ieee80211CipherSuite::from(0x000fac04)
     );
+    assert_eq!(0x000fac08, u32::from(Ieee80211AkmSuite::Sae));
+    assert_eq!(Ieee80211AkmSuite::Sae, Ieee80211AkmSuite::from(0x000fac08));
 }
 
 #[test]
