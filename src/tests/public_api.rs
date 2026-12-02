@@ -6,9 +6,9 @@ use crate::{
     Ieee80211EhtMcsNssSuppBw, Ieee80211ElementCountry,
     Ieee80211ElementOperating, Ieee80211ElementSubBand, Ieee80211FrameTypeCtl,
     Ieee80211FrameTypeData, Ieee80211FrameTypeExt, Ieee80211FrameTypeMgmt,
-    Nl80211CqmRequestBuilder, Nl80211DfsState, Nl80211KeyRequestBuilder,
-    Nl80211RekeyOffloadRequestBuilder, Nl80211WmmRule,
-    Nl80211WowlanRequestBuilder, genl, proto, sys,
+    Nl80211CqmRequestBuilder, Nl80211DfsState, Nl80211Error,
+    Nl80211KeyRequestBuilder, Nl80211RekeyOffloadRequestBuilder,
+    Nl80211WmmRule, Nl80211WowlanRequestBuilder, genl, proto, sys,
 };
 
 #[test]
@@ -16,6 +16,14 @@ fn public_dependency_paths_are_reexported() {
     let _ = type_name::<genl::RawGenlMessage>();
     let _ = type_name::<proto::Connection<genl::RawGenlMessage>>();
     let _ = type_name::<sys::SocketAddr>();
+}
+
+#[cfg(feature = "tokio_socket")]
+#[test]
+fn connection_constructors_use_nl80211_error() {
+    let _: fn() -> Result<_, Nl80211Error> = crate::new_connection;
+    let _: fn(&[crate::Nl80211MulticastGroup]) -> Result<_, Nl80211Error> =
+        crate::new_multicast_connection;
 }
 
 #[test]

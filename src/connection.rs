@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::io;
 
 use futures_channel::mpsc::UnboundedReceiver;
-use genetlink::{GenetlinkError, RawGenlMessage};
+use genetlink::RawGenlMessage;
 use netlink_packet_core::{
     Emitable, NLM_F_REQUEST, NetlinkMessage, NetlinkPayload,
 };
@@ -14,7 +14,7 @@ use netlink_packet_generic::{
 use netlink_proto::Connection;
 use netlink_sys::{AsyncSocket, Socket, SocketAddr};
 
-use crate::Nl80211Handle;
+use crate::{Nl80211Error, Nl80211Handle};
 
 const NL80211_FAMILY_NAME: &str = "nl80211";
 // `NETLINK_GENERIC` from Linux uapi `linux/netlink.h`.
@@ -68,7 +68,7 @@ pub fn new_connection() -> Result<
         Nl80211Handle,
         UnboundedReceiver<(NetlinkMessage<RawGenlMessage>, SocketAddr)>,
     ),
-    GenetlinkError,
+    Nl80211Error,
 > {
     new_connection_with_socket()
 }
@@ -90,7 +90,7 @@ pub fn new_multicast_connection(
         Nl80211Handle,
         UnboundedReceiver<(NetlinkMessage<RawGenlMessage>, SocketAddr)>,
     ),
-    GenetlinkError,
+    Nl80211Error,
 > {
     new_multicast_connection_with_socket(groups)
 }
@@ -102,7 +102,7 @@ pub fn new_connection_with_socket<S>() -> Result<
         Nl80211Handle,
         UnboundedReceiver<(NetlinkMessage<RawGenlMessage>, SocketAddr)>,
     ),
-    GenetlinkError,
+    Nl80211Error,
 >
 where
     S: AsyncSocket,
@@ -122,7 +122,7 @@ pub fn new_multicast_connection_with_socket<S>(
         Nl80211Handle,
         UnboundedReceiver<(NetlinkMessage<RawGenlMessage>, SocketAddr)>,
     ),
-    GenetlinkError,
+    Nl80211Error,
 >
 where
     S: AsyncSocket,
