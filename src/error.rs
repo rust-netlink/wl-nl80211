@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 
 use std::fmt::{self, Display};
+use std::io;
 
 use genetlink::{GenetlinkError, RawGenlMessage};
-use netlink_packet_core::DecodeError;
+use netlink_packet_core::{DecodeError, EncodeError};
 use netlink_packet_core::{ErrorMessage, NetlinkMessage, NetlinkPayload};
 use netlink_packet_generic::GenlMessage;
+use netlink_proto::NetlinkProtoError;
 
 use crate::{Nl80211Attr, Nl80211KeyAttr, Nl80211Message, Nl80211RekeyData};
 
@@ -17,6 +19,8 @@ pub enum Nl80211Error {
     NetlinkError(ErrorMessage),
     RequestFailed(String),
     DecodeFailed(DecodeError),
+    EncodeFailed(EncodeError),
+    IoError(io::Error),
     Bug(String),
 }
 
@@ -38,6 +42,10 @@ impl Display for Nl80211Error {
             Self::DecodeFailed(e) => {
                 write!(f, "Failed to decode netlink package: {e}")
             }
+            Self::EncodeFailed(e) => {
+                write!(f, "Failed to encode netlink package: {e}")
+            }
+            Self::IoError(e) => write!(f, "Netlink I/O failed: {e}"),
             Self::Bug(msg) => write!(f, "A bug in this crate: {msg}"),
         }
     }
@@ -49,8 +57,27 @@ impl From<GenetlinkError> for Nl80211Error {
         match err {
             GenetlinkError::NetlinkError(err) => Self::from_netlink_error(err),
             GenetlinkError::DecodeError(err) => Self::DecodeFailed(err),
+            GenetlinkError::EncodeError(err) => Self::EncodeFailed(err),
+            GenetlinkError::ProtocolError(NetlinkProtoError::SocketIo(err)) => {
+                Self::IoError(err)
+            }
+            GenetlinkError::ProtocolError(NetlinkProtoError::Encode(err)) => {
+                Self::EncodeFailed(err)
+            }
             err => Self::RequestFailed(err.to_string()),
         }
+    }
+}
+
+impl From<io::Error> for Nl80211Error {
+    fn from(err: io::Error) -> Self {
+        Self::IoError(err)
+    }
+}
+
+impl From<EncodeError> for Nl80211Error {
+    fn from(err: EncodeError) -> Self {
+        Self::EncodeFailed(err)
     }
 }
 
@@ -142,9 +169,10 @@ fn redact_rekey_data(attrs: &mut Vec<Nl80211RekeyData>) {
 
 #[cfg(test)]
 mod tests {
-    use genetlink::RawGenlMessage;
+    use genetlink::{GenetlinkError, RawGenlMessage};
     use netlink_packet_core::{
-        ErrorMessage, NetlinkHeader, NetlinkMessage, NetlinkPayload,
+        EncodeError, ErrorMessage, NetlinkHeader, NetlinkMessage,
+        NetlinkPayload,
     };
     use netlink_packet_generic::GenlMessage;
 
@@ -169,6 +197,27 @@ mod tests {
         let err = Nl80211Error::Bug("invalid reply state".to_string());
 
         assert_eq!("A bug in this crate: invalid reply state", err.to_string());
+    }
+
+    #[test]
+    fn genetlink_socket_errors_use_io_error() {
+        let err = Nl80211Error::from(GenetlinkError::from(
+            std::io::Error::from_raw_os_error(13),
+        ));
+
+        let Nl80211Error::IoError(err) = err else {
+            panic!("unexpected error variant")
+        };
+        assert_eq!(Some(13), err.raw_os_error());
+    }
+
+    #[test]
+    fn genetlink_encode_errors_preserve_kind() {
+        let err = Nl80211Error::from(GenetlinkError::EncodeError(
+            EncodeError::too_large("attribute"),
+        ));
+
+        assert!(matches!(err, Nl80211Error::EncodeFailed(_)));
     }
 
     #[test]
