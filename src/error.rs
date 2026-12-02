@@ -31,11 +31,13 @@ impl Display for Nl80211Error {
             Self::NetlinkError(msg) => {
                 write!(f, "Received a netlink error message {msg}")
             }
-            Self::RequestFailed(_) => write!(f, "A netlink request failed"),
+            Self::RequestFailed(msg) => {
+                write!(f, "A netlink request failed: {msg}")
+            }
             Self::DecodeFailed(e) => {
                 write!(f, "Failed to decode netlink package: {e}")
             }
-            Self::Bug(_) => write!(f, "A bug in this crate"),
+            Self::Bug(msg) => write!(f, "A bug in this crate: {msg}"),
         }
     }
 }
@@ -48,5 +50,27 @@ impl From<GenetlinkError> for Nl80211Error {
             GenetlinkError::DecodeError(err) => Self::DecodeFailed(err),
             err => Self::RequestFailed(err.to_string()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Nl80211Error;
+
+    #[test]
+    fn display_includes_request_failure_message() {
+        let err = Nl80211Error::RequestFailed("connection closed".to_string());
+
+        assert_eq!(
+            "A netlink request failed: connection closed",
+            err.to_string()
+        );
+    }
+
+    #[test]
+    fn display_includes_bug_message() {
+        let err = Nl80211Error::Bug("invalid reply state".to_string());
+
+        assert_eq!("A bug in this crate: invalid reply state", err.to_string());
     }
 }
