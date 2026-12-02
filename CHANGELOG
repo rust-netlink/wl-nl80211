@@ -1,4 +1,18 @@
 # Changelog
+## [Unreleased]
+### New features
+ - event: Expose typed external-authentication details, including the
+   action, SSID, BSSID, AKM suites, optional MLD address, and the complete
+   message. (9945297)
+ - event: Expose CONNECT timeout state and the driver timeout reason.
+   (05e1c1e)
+ - connect: Add FullMAC control-port helpers and an external-auth PMKID
+   builder. (ca1e0fa, b69a044)
+
+### Bug fixes
+ - event: Normalize the legacy big-endian SAE AKM encoding used by
+   external-authentication events. (9d3154d)
+
 ## [0.9.0] - 2026-11-04
 ### Breaking changes
  - Bump MSRV to 1.85 and edition to 2024. (754b25d)
