@@ -41,6 +41,7 @@ const NL80211_TID_STATS_TX_MSDU_FAILED: u16 = 4;
 const NL80211_TID_STATS_TXQ_STATS: u16 = 6;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211TidStats {
     /// Number of MSDUs received
     RxMsdu(u64),
@@ -142,6 +143,7 @@ const NL80211_TXQ_STATS_TX_PACKETS: u16 = 10;
 const NL80211_TXQ_STATS_MAX_FLOWS: u16 = 11;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211TransmitQueueStat {
     BacklogBytes(u32),
     BacklogPackets(u32),

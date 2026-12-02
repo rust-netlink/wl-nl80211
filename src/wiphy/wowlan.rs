@@ -65,6 +65,7 @@ const NL80211_WOWLAN_TRIG_NET_DETECT: u16 = 18;
 /// The kinds therefore use the *trigger* numbering
 /// (`enum nl80211_wowlan_trigger_type`), not a separate wakeup numbering.
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211WowlanWakeup {
     /// Wake for an unknown / combined reason.
     Any,
@@ -145,6 +146,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for Nl80211WowlanWakeup {
 
 /// Supported WoWLAN trigger
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211WowlanTriggersSupport {
     /// Wake up on any activity, do not really put the chip into a special
     /// state -- works best with chips that have support for low-power
@@ -321,6 +323,7 @@ const NL80211_WOWLAN_TCP_WAKE_MASK: u16 = 11;
 
 /// Supported WoWLAN TCP connection trigger
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211WowlanTcpTriggerSupport {
     SrcIpv4,
     DstIpv4,

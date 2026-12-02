@@ -67,6 +67,7 @@ const NL80211_KEY_DEFAULT_TYPE_MULTICAST: u8 = 2;
 ///
 /// Mirrors the kernel `enum nl80211_key_default_types`.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[non_exhaustive]
 pub enum Nl80211KeyDefaultType {
     /// Key should be used as default unicast key.
     Unicast,

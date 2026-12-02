@@ -10,6 +10,7 @@ use netlink_packet_generic::GenlMessage;
 use crate::{Nl80211Attr, Nl80211KeyAttr, Nl80211Message, Nl80211RekeyData};
 
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum Nl80211Error {
     UnexpectedMessage(NetlinkMessage<GenlMessage<Nl80211Message>>),
     UnexpectedRawMessage(NetlinkMessage<RawGenlMessage>),

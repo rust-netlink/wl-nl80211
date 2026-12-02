@@ -97,6 +97,7 @@ const NL80211_BSS_USE_FOR: u16 = 23;
 //NL80211_BSS_CANNOT_USE_REASONS 24,
 
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum Nl80211BssInfo {
     Bssid([u8; ETH_ALEN]),
     /// Frequency in MHz
