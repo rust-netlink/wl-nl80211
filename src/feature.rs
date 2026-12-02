@@ -75,63 +75,61 @@ bitflags::bitflags! {
     }
 }
 
-// Kernel is using [u8; DIV_ROUND_UP(NUM_NL80211_EXT_FEATURES, 8)] to
-// store these extended features, allowing it to support any count of
-// features more than u128. The maximum data type bitflags can use is u128,
-// which might be not enough in the future, hence we do it by ourselves without
-// using bitflags.
-#[derive(Debug, Default, PartialEq, Eq, Clone)]
-#[non_exhaustive]
-pub(crate) struct Nl80211ExtFeatures(pub(crate) Vec<Nl80211ExtFeature>);
+macro_rules! define_ext_features {
+    ($($variant:ident = $index:literal),+ $(,)?) => {
+        /// A feature advertised through `NL80211_ATTR_EXT_FEATURES`.
+        #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+        #[non_exhaustive]
+        pub enum Nl80211ExtFeature {
+            $($variant,)+
+            /// A feature index this version of the crate does not name.
+            Other(u32),
+        }
 
-impl Nl80211ExtFeatures {
-    // Kernel(6.10.8) is using 9 bytes to store these 68 bits features and
-    // will expand to more bytes
-    pub(crate) const LENGTH: usize = 9;
+        impl Default for Nl80211ExtFeature {
+            fn default() -> Self {
+                Self::VhtIbss
+            }
+        }
 
-    pub(crate) fn parse(payload: &[u8]) -> Result<Self, DecodeError> {
-        let mut features = Vec::new();
-        for (index, byte) in payload.iter().enumerate() {
-            for pos in 0..7 {
-                if (byte & (1 << pos)) >= 1 {
-                    let feature = Nl80211ExtFeature::from(index * 8 + pos);
-                    if feature != Nl80211ExtFeature::Unknown {
-                        features.push(feature);
-                    }
+        impl Nl80211ExtFeature {
+            /// The bit index used by the kernel for this feature.
+            pub fn index(&self) -> u32 {
+                match self {
+                    $(Self::$variant => $index,)+
+                    Self::Other(index) => *index,
+                }
+            }
+
+            fn from_index(index: u32) -> Self {
+                match index {
+                    $($index => Self::$variant,)+
+                    _ => Self::Other(index),
                 }
             }
         }
-        Ok(Self(features))
-    }
-}
 
-impl Emitable for Nl80211ExtFeatures {
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
-        let mut buffer = [0u8; Self::LENGTH];
-        for feature in self.0.as_slice() {
-            let index = *feature as usize / 8;
-            let pos = *feature as usize % 8;
-            if index < Self::LENGTH {
-                buffer[index] |= 1 << pos;
+        impl From<u32> for Nl80211ExtFeature {
+            fn from(index: u32) -> Self {
+                Self::from_index(index)
             }
         }
-        out.extend_from_slice(&buffer);
-        Ok(())
-    }
+
+        impl From<usize> for Nl80211ExtFeature {
+            fn from(index: usize) -> Self {
+                Self::from(index as u32)
+            }
+        }
+
+        impl From<Nl80211ExtFeature> for u32 {
+            fn from(feature: Nl80211ExtFeature) -> Self {
+                feature.index()
+            }
+        }
+    };
 }
 
-impl From<&Vec<Nl80211ExtFeature>> for Nl80211ExtFeatures {
-    fn from(v: &Vec<Nl80211ExtFeature>) -> Self {
-        Self(v.clone())
-    }
-}
-
-// We cannot have Other() as it would make `repr(usize)` not supporting `as`
-// casting so we just discard unknown features with a log
-#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
-#[non_exhaustive]
-#[repr(usize)]
-pub enum Nl80211ExtFeature {
+define_ext_features! {
     VhtIbss = 0,
     Rrm = 1,
     MuMimoAirSniffer = 2,
@@ -201,133 +199,69 @@ pub enum Nl80211ExtFeature {
     OweOffloadAp = 66,
     DfsConcurrent = 67,
     SppAmsduSupport = 68,
-    // Please check Nl80211ExtFeatures::LENGTH when you adding more features
-    #[default]
-    Unknown = 0xffff,
+    BeaconRateEht = 69,
+    Eppke = 70,
+    AssocFrameEncryption = 71,
+    Ieee8021xAuth = 72,
+    RocAddrFilter = 73,
+    SetKeyLtfSeed = 74,
+    ProbeAp = 75,
+    FastRoamOffload = 76,
+    UpdateBeacon = 77,
 }
 
-impl From<usize> for Nl80211ExtFeature {
-    fn from(d: usize) -> Self {
-        match d {
-            d if d == Self::VhtIbss as usize => Self::VhtIbss,
-            d if d == Self::Rrm as usize => Self::Rrm,
-            d if d == Self::MuMimoAirSniffer as usize => Self::MuMimoAirSniffer,
-            d if d == Self::ScanStartTime as usize => Self::ScanStartTime,
-            d if d == Self::BssParentTsf as usize => Self::BssParentTsf,
-            d if d == Self::SetScanDwell as usize => Self::SetScanDwell,
-            d if d == Self::BeaconRateLegacy as usize => Self::BeaconRateLegacy,
-            d if d == Self::BeaconRateHt as usize => Self::BeaconRateHt,
-            d if d == Self::BeaconRateVht as usize => Self::BeaconRateVht,
-            d if d == Self::FilsSta as usize => Self::FilsSta,
-            d if d == Self::MgmtTxRandomTa as usize => Self::MgmtTxRandomTa,
-            d if d == Self::MgmtTxRandomTaConnected as usize => {
-                Self::MgmtTxRandomTaConnected
-            }
-            d if d == Self::SchedScanRelativeRssi as usize => {
-                Self::SchedScanRelativeRssi
-            }
-            d if d == Self::CqmRssiList as usize => Self::CqmRssiList,
-            d if d == Self::FilsSkOffload as usize => Self::FilsSkOffload,
-            d if d == Self::FourWayHandshakeStaPsk as usize => {
-                Self::FourWayHandshakeStaPsk
-            }
-            d if d == Self::FourWayHandshakeSta1X as usize => {
-                Self::FourWayHandshakeSta1X
-            }
-            d if d == Self::FilsMaxChannelTime as usize => {
-                Self::FilsMaxChannelTime
-            }
-            d if d == Self::AcceptBcastProbeResp as usize => {
-                Self::AcceptBcastProbeResp
-            }
-            d if d == Self::OceProbeReqHighTxRate as usize => {
-                Self::OceProbeReqHighTxRate
-            }
-            d if d == Self::OceProbeReqDeferralSuppression as usize => {
-                Self::OceProbeReqDeferralSuppression
-            }
-            d if d == Self::MfpOptional as usize => Self::MfpOptional,
-            d if d == Self::LowSpanScan as usize => Self::LowSpanScan,
-            d if d == Self::LowPowerScan as usize => Self::LowPowerScan,
-            d if d == Self::HighAccuracyScan as usize => Self::HighAccuracyScan,
-            d if d == Self::DfsOffload as usize => Self::DfsOffload,
-            d if d == Self::ControlPortOverNl80211 as usize => {
-                Self::ControlPortOverNl80211
-            }
-            d if d == Self::AckSignalSupport as usize => Self::AckSignalSupport,
-            d if d == Self::Txqs as usize => Self::Txqs,
-            d if d == Self::ScanRandomSn as usize => Self::ScanRandomSn,
-            d if d == Self::ScanMinPreqContent as usize => {
-                Self::ScanMinPreqContent
-            }
-            d if d == Self::CanReplacePtk0 as usize => Self::CanReplacePtk0,
-            d if d == Self::EnableFtmResponder as usize => {
-                Self::EnableFtmResponder
-            }
-            d if d == Self::AirtimeFairness as usize => Self::AirtimeFairness,
-            d if d == Self::ApPmksaCaching as usize => Self::ApPmksaCaching,
-            d if d == Self::SchedScanBandSpecificRssiThold as usize => {
-                Self::SchedScanBandSpecificRssiThold
-            }
-            d if d == Self::ExtKeyId as usize => Self::ExtKeyId,
-            d if d == Self::StaTxPwr as usize => Self::StaTxPwr,
-            d if d == Self::SaeOffload as usize => Self::SaeOffload,
-            d if d == Self::VlanOffload as usize => Self::VlanOffload,
-            d if d == Self::Aql as usize => Self::Aql,
-            d if d == Self::BeaconProtection as usize => Self::BeaconProtection,
-            d if d == Self::ControlPortNoPreauth as usize => {
-                Self::ControlPortNoPreauth
-            }
-            d if d == Self::ProtectedTwt as usize => Self::ProtectedTwt,
-            d if d == Self::DelIbssSta as usize => Self::DelIbssSta,
-            d if d == Self::MulticastRegistrations as usize => {
-                Self::MulticastRegistrations
-            }
-            d if d == Self::BeaconProtectionClient as usize => {
-                Self::BeaconProtectionClient
-            }
-            d if d == Self::ScanFreqKhz as usize => Self::ScanFreqKhz,
-            d if d == Self::ControlPortOverNl80211TxStatus as usize => {
-                Self::ControlPortOverNl80211TxStatus
-            }
-            d if d == Self::OperatingChannelValidation as usize => {
-                Self::OperatingChannelValidation
-            }
-            d if d == Self::FourWayHandshakeApPsk as usize => {
-                Self::FourWayHandshakeApPsk
-            }
-            d if d == Self::SaeOffloadAp as usize => Self::SaeOffloadAp,
-            d if d == Self::FilsDiscovery as usize => Self::FilsDiscovery,
-            d if d == Self::UnsolBcastProbeResp as usize => {
-                Self::UnsolBcastProbeResp
-            }
-            d if d == Self::BeaconRateHe as usize => Self::BeaconRateHe,
-            d if d == Self::SecureLtf as usize => Self::SecureLtf,
-            d if d == Self::SecureRtt as usize => Self::SecureRtt,
-            d if d == Self::ProtRangeNegoAndMeasure as usize => {
-                Self::ProtRangeNegoAndMeasure
-            }
-            d if d == Self::BssColor as usize => Self::BssColor,
-            d if d == Self::FilsCryptoOffload as usize => {
-                Self::FilsCryptoOffload
-            }
-            d if d == Self::RadarBackground as usize => Self::RadarBackground,
-            d if d == Self::PoweredAddrChange as usize => {
-                Self::PoweredAddrChange
-            }
-            d if d == Self::Punct as usize => Self::Punct,
-            d if d == Self::SecureNan as usize => Self::SecureNan,
-            d if d == Self::AuthAndDeauthRandomTa as usize => {
-                Self::AuthAndDeauthRandomTa
-            }
-            d if d == Self::OweOffload as usize => Self::OweOffload,
-            d if d == Self::OweOffloadAp as usize => Self::OweOffloadAp,
-            d if d == Self::DfsConcurrent as usize => Self::DfsConcurrent,
-            d if d == Self::SppAmsduSupport as usize => Self::SppAmsduSupport,
-            _ => {
-                log::info!("Unsupported feature {d}");
-                Self::Unknown
+// The kernel represents extended features as a bitmap whose length grows with
+// `NUM_NL80211_EXT_FEATURES`. Emit the 10 bytes needed by the current UAPI,
+// and grow the bitmap when a newer or unknown feature index is present.
+#[derive(Debug, Default, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub(crate) struct Nl80211ExtFeatures(pub(crate) Vec<Nl80211ExtFeature>);
+
+impl Nl80211ExtFeatures {
+    pub(crate) const CURRENT_LENGTH: usize = 10;
+    const MAX_FEATURE_INDEX: u32 = ((u16::MAX as u32 - 4) * 8) - 1;
+
+    pub(crate) fn parse(payload: &[u8]) -> Result<Self, DecodeError> {
+        let mut features = Vec::new();
+        for (byte_index, byte) in payload.iter().enumerate() {
+            for bit in 0..8 {
+                if byte & (1 << bit) != 0 {
+                    features.push(Nl80211ExtFeature::from(
+                        byte_index as u32 * 8 + bit,
+                    ));
+                }
             }
         }
+        Ok(Self(features))
+    }
+}
+
+impl Emitable for Nl80211ExtFeatures {
+    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+        let mut length = Self::CURRENT_LENGTH;
+        for feature in &self.0 {
+            let index = feature.index();
+            if index > Self::MAX_FEATURE_INDEX {
+                return Err(EncodeError::too_large(format!(
+                    "Extended feature index {index} does not fit in a netlink \
+                     attribute"
+                )));
+            }
+            length = length.max(index as usize / 8 + 1);
+        }
+
+        let mut buffer = vec![0u8; length];
+        for feature in &self.0 {
+            let index = feature.index() as usize;
+            buffer[index / 8] |= 1 << (index % 8);
+        }
+        out.extend_from_slice(&buffer);
+        Ok(())
+    }
+}
+
+impl From<&Vec<Nl80211ExtFeature>> for Nl80211ExtFeatures {
+    fn from(features: &Vec<Nl80211ExtFeature>) -> Self {
+        Self(features.clone())
     }
 }
