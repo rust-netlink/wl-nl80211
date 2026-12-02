@@ -132,7 +132,7 @@ impl Ieee80211EapolKeyFrame {
     /// Build a raw EAPOL-Key PDU (no Ethernet header). The MIC field is
     /// filled from `key_mic` as given; callers that need a valid MIC should
     /// build with a zero MIC, compute the MIC over the PDU, then patch
-    /// [`OFF_MIC`].
+    /// `OFF_MIC`.
     #[allow(clippy::too_many_arguments)]
     pub fn build(
         key_info: u16,

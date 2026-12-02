@@ -2,7 +2,7 @@
 
 use crate::*;
 use netlink_packet_core::{
-    Emitable, NetlinkDeserializable, NetlinkHeader, Nla, Parseable,
+    Emitable, NetlinkDeserializable, NetlinkHeader, Nla,
 };
 use netlink_packet_generic::{GenlHeader, GenlMessage};
 

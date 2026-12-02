@@ -193,9 +193,8 @@ impl From<Ieee80211Oci> for Ieee80211OciBuffer {
 /// Element ID (1) | Length (1) | OUI (3) | Type (1) | OCI (3)
 /// ```
 ///
-/// The Element ID is [`ELEMENT_ID_VENDOR`], the OUI is [`KDE_OUI`], the
-/// type is 13, and the Length field counts the OUI, the type and the OCI
-/// payload.
+/// The Element ID is `ELEMENT_ID_VENDOR`, the OUI is `KDE_OUI`, the type is
+/// 13, and the Length field counts the OUI, the type and the OCI payload.
 #[derive(
     Debug,
     PartialEq,

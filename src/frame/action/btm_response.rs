@@ -17,7 +17,7 @@ use super::buffer::{
 pub struct Ieee80211BtmResponse {
     /// Dialog token echoed from the BTM Request.
     pub dialog_token: u8,
-    /// Response status code, one of the [`BTM_STATUS_*`] constants.
+    /// Response status code, one of the `BTM_STATUS_*` constants.
     pub status: u8,
     /// The accepted candidate BSSID, or zero bytes when rejecting.
     pub target_bssid: [u8; ETH_ALEN],
