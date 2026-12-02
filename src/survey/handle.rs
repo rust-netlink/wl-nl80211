@@ -38,7 +38,7 @@ impl Nl80211SurveyHandle {
     /// Retrieve the survey info
     /// (equivalent to `iw dev DEV survey dump`)
     pub fn dump(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211SurveyGetRequest {
         Nl80211SurveyGetRequest::new(self.0.clone(), attributes)

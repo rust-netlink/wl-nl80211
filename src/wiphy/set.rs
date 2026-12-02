@@ -9,24 +9,24 @@ use crate::{
     nl80211_execute,
 };
 
-pub struct Nl80211ChannelSwitchRequest {
+pub struct Nl80211WiphySetRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,
 }
 
-impl Nl80211ChannelSwitchRequest {
+impl Nl80211WiphySetRequest {
     pub(crate) fn new(
         handle: Nl80211Handle,
         attributes: Vec<Nl80211Attr>,
     ) -> Self {
-        Nl80211ChannelSwitchRequest { handle, attributes }
+        Nl80211WiphySetRequest { handle, attributes }
     }
 
     pub async fn execute(
         self,
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
     {
-        let Nl80211ChannelSwitchRequest {
+        let Nl80211WiphySetRequest {
             mut handle,
             attributes,
         } = self;

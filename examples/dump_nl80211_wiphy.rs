@@ -7,14 +7,14 @@ fn main() {
         .enable_io()
         .build()
         .unwrap();
-    rt.block_on(get_wireless_physics());
+    rt.block_on(get_wiphys());
 }
 
-async fn get_wireless_physics() {
+async fn get_wiphys() {
     let (connection, handle, _) = wl_nl80211::new_connection().unwrap();
     tokio::spawn(connection);
 
-    let mut phy_handle = handle.wireless_physic().get().execute().await;
+    let mut phy_handle = handle.wiphy().get().execute().await;
 
     let mut msgs = Vec::new();
     while let Some(msg) = phy_handle.try_next().await.unwrap() {

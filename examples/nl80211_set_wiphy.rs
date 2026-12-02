@@ -41,7 +41,6 @@ async fn set_wiphy_params(if_index: u32) {
         .center_frequency(5180)
         .build();
 
-    let mut channel_handle =
-        handle.wireless_physic().set(attrs).execute().await;
+    let mut channel_handle = handle.wiphy().set(attrs).execute().await;
     channel_handle.try_next().await.unwrap();
 }

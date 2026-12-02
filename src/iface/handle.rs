@@ -76,7 +76,7 @@ impl Nl80211InterfaceHandle {
     /// Retrieve the wireless interfaces
     /// (equivalent to `iw dev`)
     pub fn get(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211InterfaceGetRequest {
         Nl80211InterfaceGetRequest::new(self.0.clone(), attributes)
@@ -84,7 +84,7 @@ impl Nl80211InterfaceHandle {
 
     /// Set wireless interfaces attributes
     pub fn set(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211InterfaceSetRequest {
         Nl80211InterfaceSetRequest::new(self.0.clone(), attributes)
@@ -101,7 +101,7 @@ impl Nl80211InterfaceHandle {
     /// - [`Nl80211Attr::IfType`]
     /// - [`Nl80211Attr::IfName`]
     pub fn add(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211InterfaceNewRequest {
         Nl80211InterfaceNewRequest::new(self.0.clone(), attributes)
@@ -116,7 +116,7 @@ impl Nl80211InterfaceHandle {
     ///
     /// - [`Nl80211Attr::IfIndex`] (see also [`Nl80211AttrsBuilder::if_index`])
     pub fn delete(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211InterfaceDeleteRequest {
         Nl80211InterfaceDeleteRequest::new(self.0.clone(), attributes)
@@ -136,7 +136,7 @@ impl Nl80211InterfaceHandle {
     /// To target a particular interface, add [`Nl80211Attr::IfIndex`] (see also
     /// [`Nl80211AttrsBuilder::if_index`]).
     pub fn vendor(
-        &mut self,
+        &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211InterfaceVendorRequest {
         Nl80211InterfaceVendorRequest::new(self.0.clone(), attributes)

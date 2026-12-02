@@ -666,8 +666,8 @@ pub struct Ieee80211ElementRsn {
     pub group_cipher: Option<Ieee80211CipherSuite>,
     pub pairwise_ciphers: Vec<Ieee80211CipherSuite>,
     /// Authentication Key Management(AKM) suits
-    pub akm_suits: Vec<Ieee80211AkmSuite>,
-    pub rsn_capbilities: Option<Ieee80211RsnCapbilities>,
+    pub akm_suites: Vec<Ieee80211AkmSuite>,
+    pub rsn_capabilities: Option<Ieee80211RsnCapabilities>,
     pub pmkids: Vec<Ieee80211Pmkid>,
     pub group_mgmt_cipher: Option<Ieee80211CipherSuite>,
 }
@@ -678,8 +678,8 @@ impl Default for Ieee80211ElementRsn {
             version: 1,
             group_cipher: None,
             pairwise_ciphers: Vec::new(),
-            akm_suits: Vec::new(),
-            rsn_capbilities: None,
+            akm_suites: Vec::new(),
+            rsn_capabilities: None,
             pmkids: Vec::new(),
             group_mgmt_cipher: None,
         }
@@ -748,7 +748,7 @@ impl Ieee80211ElementRsn {
             if offset + Ieee80211AkmSuite::LENGTH > payload.len() {
                 return Ok(ret);
             }
-            ret.akm_suits.push(Ieee80211AkmSuite::parse(
+            ret.akm_suites.push(Ieee80211AkmSuite::parse(
                 &payload[offset..offset + Ieee80211AkmSuite::LENGTH],
             )?);
             offset += Ieee80211AkmSuite::LENGTH;
@@ -757,7 +757,7 @@ impl Ieee80211ElementRsn {
             return Ok(ret);
         }
 
-        ret.rsn_capbilities = Some(Ieee80211RsnCapbilities::parse(
+        ret.rsn_capabilities = Some(Ieee80211RsnCapabilities::parse(
             &payload[offset..offset + 2],
         )?);
         offset += 2;
@@ -811,13 +811,13 @@ impl Ieee80211ElementRsn {
                 2 + self.pairwise_ciphers.len() * Ieee80211CipherSuite::LENGTH;
         }
 
-        if self.akm_suits.is_empty() {
+        if self.akm_suites.is_empty() {
             return len;
         } else {
-            len += 2 + self.akm_suits.len() * Ieee80211AkmSuite::LENGTH;
+            len += 2 + self.akm_suites.len() * Ieee80211AkmSuite::LENGTH;
         }
 
-        if self.rsn_capbilities.is_none() {
+        if self.rsn_capabilities.is_none() {
             return len;
         } else {
             len += 2;
@@ -844,8 +844,8 @@ impl Emitable for Ieee80211ElementRsn {
         if let Some(g) = self.group_cipher {
             append_u32_be(out, u32::from(g));
             if self.pairwise_ciphers.is_empty() {
-                if !self.akm_suits.is_empty()
-                    || self.rsn_capbilities.is_some()
+                if !self.akm_suites.is_empty()
+                    || self.rsn_capabilities.is_some()
                     || !self.pmkids.is_empty()
                     || self.group_mgmt_cipher.is_some()
                 {
@@ -862,13 +862,13 @@ impl Emitable for Ieee80211ElementRsn {
         for cipher in self.pairwise_ciphers.iter() {
             append_u32_be(out, u32::from(*cipher));
         }
-        if !self.akm_suits.is_empty() {
-            append_u16_le(out, self.akm_suits.len() as u16);
-            for akm in self.akm_suits.as_slice() {
+        if !self.akm_suites.is_empty() {
+            append_u16_le(out, self.akm_suites.len() as u16);
+            for akm in self.akm_suites.as_slice() {
                 append_u32_be(out, u32::from(*akm));
             }
         }
-        if let Some(rsn_cap) = self.rsn_capbilities {
+        if let Some(rsn_cap) = self.rsn_capabilities {
             append_u16_le(out, rsn_cap.bits());
         }
 
@@ -1182,7 +1182,7 @@ bitflags::bitflags! {
     /// what to use
     #[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
     #[non_exhaustive]
-    pub struct Ieee80211RsnCapbilities: u16 {
+    pub struct Ieee80211RsnCapabilities: u16 {
         /// Indicates the AP support preauthentication.
         const PreAuth = RSN_CAP_PRE_AUTH;
         /// When Both PtksaReplayCount2 and PtksaReplayCount4 are set,
@@ -1224,23 +1224,23 @@ bitflags::bitflags! {
     }
 }
 
-impl Ieee80211RsnCapbilities {
+impl Ieee80211RsnCapabilities {
     pub const LENGTH: usize = 2;
 
     pub fn parse(raw: &[u8]) -> Result<Self, DecodeError> {
         Ok(Self::from_bits_retain(parse_u16_le(raw).context(
-            format!("Invalid Ieee80211RsnCapbilities payload {raw:?}"),
+            format!("Invalid Ieee80211RsnCapabilities payload {raw:?}"),
         )?))
     }
 }
 
-impl Ieee80211RsnCapbilities {
+impl Ieee80211RsnCapabilities {
     pub fn buffer_len(&self) -> usize {
         Self::LENGTH
     }
 }
 
-impl Emitable for Ieee80211RsnCapbilities {
+impl Emitable for Ieee80211RsnCapabilities {
     fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
         append_u16_le(out, self.bits());
         Ok(())
@@ -1288,7 +1288,7 @@ bitflags::bitflags! {
     /// represent every possible capability bit (a `u32` could not).
     #[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
     #[non_exhaustive]
-    pub struct Ieee80211RsnExtCapbilities: u128 {
+    pub struct Ieee80211RsnExtCapabilities: u128 {
         /// Protected TWT Operations Support (bit 4).
         const ProtectedTwt = RSNX_CAP_PROTECTED_TWT;
         /// SAE Hash-to-element (H2E) password derivation supported (bit 5).
@@ -1327,12 +1327,12 @@ bitflags::bitflags! {
 /// RSN Extension element (RSNXE), IEEE 802.11 element id 244.
 ///
 /// Carries the Extended RSN Capabilities; for WPA3 the most relevant bit is
-/// [`Ieee80211RsnExtCapbilities::SaeH2e`]. The Field length subfield in the low
-/// nibble of the first octet is computed automatically from the capability
+/// [`Ieee80211RsnExtCapabilities::SaeH2e`]. The Field length subfield in the
+/// low nibble of the first octet is computed automatically from the capability
 /// bits and need not be set by the caller.
 #[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
 pub struct Ieee80211ElementRsnExt {
-    pub capabilities: Ieee80211RsnExtCapbilities,
+    pub capabilities: Ieee80211RsnExtCapabilities,
 }
 
 impl Ieee80211ElementRsnExt {
@@ -1367,7 +1367,7 @@ impl Ieee80211ElementRsnExt {
         // Drop the Field length subfield (low nibble); keep the capabilities.
         let bits = u128::from_le_bytes(raw) & !RSNX_FIELD_LEN_MASK;
         Ok(Self {
-            capabilities: Ieee80211RsnExtCapbilities::from_bits_retain(bits),
+            capabilities: Ieee80211RsnExtCapabilities::from_bits_retain(bits),
         })
     }
 }
@@ -1518,7 +1518,7 @@ pub fn ap_rsnxe_supports_sae_h2e(ap_rsnxe: &[u8]) -> bool {
     Ieee80211ElementRsnExt::parse(body).is_ok_and(|rsnxe| {
         rsnxe
             .capabilities
-            .contains(Ieee80211RsnExtCapbilities::SaeH2e)
+            .contains(Ieee80211RsnExtCapabilities::SaeH2e)
     })
 }
 
@@ -1553,13 +1553,13 @@ fn rsne_capabilities_offset(rsne: &[u8]) -> Option<usize> {
 /// without the RSN capabilities field, means "not advertised".
 fn rsne_has_capability(
     rsne: &[u8],
-    capability: Ieee80211RsnCapbilities,
+    capability: Ieee80211RsnCapabilities,
 ) -> bool {
     let Some(offset) = rsne_capabilities_offset(rsne) else {
         return false;
     };
     let capab = u16::from_le_bytes([rsne[offset], rsne[offset + 1]]);
-    Ieee80211RsnCapbilities::from_bits_truncate(capab).contains(capability)
+    Ieee80211RsnCapabilities::from_bits_truncate(capab).contains(capability)
 }
 
 /// Whether the AP's RSNE (full element: ID || length || body)
@@ -1568,7 +1568,7 @@ fn rsne_has_capability(
 /// an AP that advertises it, an AP that does not will never include an
 /// OCI KDE in the 4-way handshake Message 3.
 pub fn ap_rsne_supports_ocv(ap_rsne: &[u8]) -> bool {
-    rsne_has_capability(ap_rsne, Ieee80211RsnCapbilities::Ocvc)
+    rsne_has_capability(ap_rsne, Ieee80211RsnCapabilities::Ocvc)
 }
 
 /// Whether the AP's RSNE advertises the Extended Key ID for
@@ -1576,7 +1576,7 @@ pub fn ap_rsne_supports_ocv(ap_rsne: &[u8]) -> bool {
 /// 802.11-2020 9.4.2.25): an AP that does not will never send a Key ID
 /// KDE in the 4-way handshake Message 3.
 pub fn ap_rsne_supports_ext_key_id(ap_rsne: &[u8]) -> bool {
-    rsne_has_capability(ap_rsne, Ieee80211RsnCapbilities::ExtendedKeyIdPtksa)
+    rsne_has_capability(ap_rsne, Ieee80211RsnCapabilities::ExtendedKeyIdPtksa)
 }
 
 /// Set or clear an RSN capability in an RSNE: only the 2 capability
@@ -1586,7 +1586,7 @@ pub fn ap_rsne_supports_ext_key_id(ap_rsne: &[u8]) -> bool {
 /// left untouched.
 fn rsne_set_capability(
     rsne: &mut [u8],
-    capability: Ieee80211RsnCapbilities,
+    capability: Ieee80211RsnCapabilities,
     enabled: bool,
 ) {
     let Some(offset) = rsne_capabilities_offset(rsne) else {
@@ -1604,7 +1604,7 @@ fn rsne_set_capability(
 /// Set or clear the OCV capability bit (bit 14) in the RSN
 /// capabilities of an RSNE element.
 pub fn rsne_set_ocvc(rsne: &mut [u8], enabled: bool) {
-    rsne_set_capability(rsne, Ieee80211RsnCapbilities::Ocvc, enabled);
+    rsne_set_capability(rsne, Ieee80211RsnCapabilities::Ocvc, enabled);
 }
 
 /// Set or clear the Extended Key ID capability bit (bit 13) in the RSN
@@ -1612,7 +1612,7 @@ pub fn rsne_set_ocvc(rsne: &mut [u8], enabled: bool) {
 pub fn rsne_set_ext_key_id(rsne: &mut [u8], enabled: bool) {
     rsne_set_capability(
         rsne,
-        Ieee80211RsnCapbilities::ExtendedKeyIdPtksa,
+        Ieee80211RsnCapabilities::ExtendedKeyIdPtksa,
         enabled,
     );
 }
@@ -1622,7 +1622,7 @@ pub fn rsne_set_ext_key_id(rsne: &mut [u8], enabled: bool) {
 pub fn sae_rsnxe() -> Vec<u8> {
     let elements = Ieee80211Elements(vec![Ieee80211Element::RsnExt(
         Ieee80211ElementRsnExt {
-            capabilities: Ieee80211RsnExtCapbilities::SaeH2e,
+            capabilities: Ieee80211RsnExtCapabilities::SaeH2e,
         },
     )]);
 
@@ -1652,15 +1652,15 @@ pub fn sae_ie_with_pmkid_cipher(
             version: 1,
             group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
             pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-            akm_suits: vec![Ieee80211AkmSuite::Sae],
-            rsn_capbilities: Some(
-                Ieee80211RsnCapbilities::Mfpr | Ieee80211RsnCapbilities::Mfpc,
+            akm_suites: vec![Ieee80211AkmSuite::Sae],
+            rsn_capabilities: Some(
+                Ieee80211RsnCapabilities::Mfpr | Ieee80211RsnCapabilities::Mfpc,
             ),
             pmkids: pmkid.into_iter().map(Ieee80211Pmkid).collect(),
             group_mgmt_cipher: Some(mgmt_cipher),
         }),
         Ieee80211Element::RsnExt(Ieee80211ElementRsnExt {
-            capabilities: Ieee80211RsnExtCapbilities::SaeH2e,
+            capabilities: Ieee80211RsnExtCapabilities::SaeH2e,
         }),
     ]);
 
@@ -1685,15 +1685,15 @@ pub fn sae_ext_key_ie_with_pmkid_cipher(
             version: 1,
             group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
             pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-            akm_suits: vec![Ieee80211AkmSuite::SaeGroupDependentHash],
-            rsn_capbilities: Some(
-                Ieee80211RsnCapbilities::Mfpr | Ieee80211RsnCapbilities::Mfpc,
+            akm_suites: vec![Ieee80211AkmSuite::SaeGroupDependentHash],
+            rsn_capabilities: Some(
+                Ieee80211RsnCapabilities::Mfpr | Ieee80211RsnCapabilities::Mfpc,
             ),
             pmkids: pmkid.into_iter().map(Ieee80211Pmkid).collect(),
             group_mgmt_cipher: Some(mgmt_cipher),
         }),
         Ieee80211Element::RsnExt(Ieee80211ElementRsnExt {
-            capabilities: Ieee80211RsnExtCapbilities::SaeH2e,
+            capabilities: Ieee80211RsnExtCapabilities::SaeH2e,
         }),
     ]);
 
@@ -1712,9 +1712,9 @@ pub fn ft_sae_ext_key_rsne_cipher(
             version: 1,
             group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
             pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-            akm_suits: vec![Ieee80211AkmSuite::FtSaeGroupDependentHash],
-            rsn_capbilities: Some(
-                Ieee80211RsnCapbilities::Mfpr | Ieee80211RsnCapbilities::Mfpc,
+            akm_suites: vec![Ieee80211AkmSuite::FtSaeGroupDependentHash],
+            rsn_capabilities: Some(
+                Ieee80211RsnCapabilities::Mfpr | Ieee80211RsnCapabilities::Mfpc,
             ),
             pmkids: pmkid.into_iter().map(Ieee80211Pmkid).collect(),
             group_mgmt_cipher: Some(mgmt_cipher),
@@ -1743,9 +1743,9 @@ pub fn owe_ie_cipher(mgmt_cipher: Ieee80211CipherSuite) -> Vec<u8> {
             version: 1,
             group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
             pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-            akm_suits: vec![Ieee80211AkmSuite::Owe],
-            rsn_capbilities: Some(
-                Ieee80211RsnCapbilities::Mfpr | Ieee80211RsnCapbilities::Mfpc,
+            akm_suites: vec![Ieee80211AkmSuite::Owe],
+            rsn_capabilities: Some(
+                Ieee80211RsnCapabilities::Mfpr | Ieee80211RsnCapabilities::Mfpc,
             ),
             pmkids: vec![],
             group_mgmt_cipher: Some(mgmt_cipher),
@@ -1773,8 +1773,8 @@ pub fn wpa2_psk_ie_with_pmkid_cipher(
             version: 1,
             group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
             pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-            akm_suits: vec![Ieee80211AkmSuite::Psk],
-            rsn_capbilities: Some(Ieee80211RsnCapbilities::Mfpc),
+            akm_suites: vec![Ieee80211AkmSuite::Psk],
+            rsn_capabilities: Some(Ieee80211RsnCapabilities::Mfpc),
             pmkids: pmkid.into_iter().map(Ieee80211Pmkid).collect(),
             group_mgmt_cipher: Some(mgmt_cipher),
         })]);
@@ -1801,8 +1801,8 @@ pub fn wpa2_psk_sha256_ie_with_pmkid_cipher(
             version: 1,
             group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
             pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-            akm_suits: vec![Ieee80211AkmSuite::PskSha256],
-            rsn_capbilities: Some(Ieee80211RsnCapbilities::Mfpc),
+            akm_suites: vec![Ieee80211AkmSuite::PskSha256],
+            rsn_capabilities: Some(Ieee80211RsnCapabilities::Mfpc),
             pmkids: pmkid.into_iter().map(Ieee80211Pmkid).collect(),
             group_mgmt_cipher: Some(mgmt_cipher),
         })]);
@@ -1820,8 +1820,8 @@ pub fn wpa2_ent_ie_cipher(mgmt_cipher: Ieee80211CipherSuite) -> Vec<u8> {
             version: 1,
             group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
             pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-            akm_suits: vec![Ieee80211AkmSuite::Ieee8021x],
-            rsn_capbilities: Some(Ieee80211RsnCapbilities::Mfpc),
+            akm_suites: vec![Ieee80211AkmSuite::Ieee8021x],
+            rsn_capabilities: Some(Ieee80211RsnCapabilities::Mfpc),
             pmkids: vec![],
             group_mgmt_cipher: Some(mgmt_cipher),
         })]);
@@ -1840,9 +1840,9 @@ pub fn wpa2_ent_sha256_ie_cipher(mgmt_cipher: Ieee80211CipherSuite) -> Vec<u8> {
             version: 1,
             group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
             pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-            akm_suits: vec![Ieee80211AkmSuite::Ieee8021xSha256],
-            rsn_capbilities: Some(
-                Ieee80211RsnCapbilities::Mfpr | Ieee80211RsnCapbilities::Mfpc,
+            akm_suites: vec![Ieee80211AkmSuite::Ieee8021xSha256],
+            rsn_capabilities: Some(
+                Ieee80211RsnCapabilities::Mfpr | Ieee80211RsnCapabilities::Mfpc,
             ),
             pmkids: vec![],
             group_mgmt_cipher: Some(mgmt_cipher),
@@ -1866,9 +1866,9 @@ pub fn ft_sae_rsne_cipher(
             version: 1,
             group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
             pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-            akm_suits: vec![Ieee80211AkmSuite::FtSae],
-            rsn_capbilities: Some(
-                Ieee80211RsnCapbilities::Mfpr | Ieee80211RsnCapbilities::Mfpc,
+            akm_suites: vec![Ieee80211AkmSuite::FtSae],
+            rsn_capabilities: Some(
+                Ieee80211RsnCapabilities::Mfpr | Ieee80211RsnCapabilities::Mfpc,
             ),
             pmkids: pmkid.into_iter().map(Ieee80211Pmkid).collect(),
             group_mgmt_cipher: Some(mgmt_cipher),
@@ -1890,8 +1890,8 @@ pub fn ft_psk_rsne_cipher(
             version: 1,
             group_cipher: Some(Ieee80211CipherSuite::Ccmp128),
             pairwise_ciphers: vec![Ieee80211CipherSuite::Ccmp128],
-            akm_suits: vec![Ieee80211AkmSuite::FtPsk],
-            rsn_capbilities: Some(Ieee80211RsnCapbilities::Mfpc),
+            akm_suites: vec![Ieee80211AkmSuite::FtPsk],
+            rsn_capabilities: Some(Ieee80211RsnCapabilities::Mfpc),
             pmkids: pmkid.into_iter().map(Ieee80211Pmkid).collect(),
             group_mgmt_cipher: Some(mgmt_cipher),
         })]);

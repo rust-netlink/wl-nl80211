@@ -14,7 +14,7 @@ pub use self::band::{
 };
 pub use self::get::Nl80211WiphyGetRequest;
 pub use self::handle::{Nl80211Channel, Nl80211WiphyHandle};
-pub use self::set::Nl80211ChannelSwitchRequest;
+pub use self::set::Nl80211WiphySetRequest;
 pub use self::wowlan::{
     Nl80211WowlanTcpTriggerSupport, Nl80211WowlanTriggerPatternSupport,
     Nl80211WowlanTriggersSupport, Nl80211WowlanWakeup,
