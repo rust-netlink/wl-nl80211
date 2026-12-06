@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 
-use crate::{Nl80211Handle, Nl80211StationGetRequest};
+use crate::{
+    ETH_ALEN, Nl80211Handle, Nl80211StationDumpRequest,
+    Nl80211StationGetRequest,
+};
 
 pub struct Nl80211StationHandle(Nl80211Handle);
 
@@ -9,9 +12,19 @@ impl Nl80211StationHandle {
         Nl80211StationHandle(handle)
     }
 
-    /// Retrieve the stations
+    /// Retrieve all stations
     /// (equivalent to `iw dev DEV station dump`)
-    pub fn dump(&self, if_index: u32) -> Nl80211StationGetRequest {
-        Nl80211StationGetRequest::new(self.0.clone(), if_index, None)
+    pub fn dump(&self, if_index: u32) -> Nl80211StationDumpRequest {
+        Nl80211StationDumpRequest::new(self.0.clone(), if_index)
+    }
+
+    /// Retrieve one station by MAC address
+    /// (equivalent to `iw dev DEV station get MAC`)
+    pub fn get(
+        &self,
+        if_index: u32,
+        mac_address: [u8; ETH_ALEN],
+    ) -> Nl80211StationGetRequest {
+        Nl80211StationGetRequest::new(self.0.clone(), if_index, mac_address)
     }
 }
