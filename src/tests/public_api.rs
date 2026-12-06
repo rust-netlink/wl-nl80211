@@ -7,8 +7,9 @@ use crate::{
     Ieee80211ElementOperating, Ieee80211ElementSubBand, Ieee80211FrameTypeCtl,
     Ieee80211FrameTypeData, Ieee80211FrameTypeExt, Ieee80211FrameTypeMgmt,
     Nl80211CqmRequestBuilder, Nl80211DfsState, Nl80211KeyRequestBuilder,
-    Nl80211RekeyOffloadRequestBuilder, Nl80211WmmRule,
-    Nl80211WowlanRequestBuilder, genl, packet_nl80211, proto, sys,
+    Nl80211RekeyOffloadRequestBuilder, Nl80211StationDumpRequest,
+    Nl80211StationGetRequest, Nl80211WmmRule, Nl80211WowlanRequestBuilder,
+    genl, packet_nl80211, proto, sys,
 };
 
 #[test]
@@ -33,6 +34,8 @@ fn reachable_public_types_are_nameable() {
     let _ = type_name::<Option<Nl80211KeyRequestBuilder>>();
     let _ = type_name::<Option<Nl80211CqmRequestBuilder>>();
     let _ = type_name::<Option<Nl80211RekeyOffloadRequestBuilder>>();
+    let _ = type_name::<Option<Nl80211StationDumpRequest>>();
+    let _ = type_name::<Option<Nl80211StationGetRequest>>();
     let _ = type_name::<Option<Nl80211WowlanRequestBuilder>>();
     let _ = type_name::<Option<Ieee80211FrameTypeMgmt>>();
     let _ = type_name::<Option<Ieee80211FrameTypeCtl>>();

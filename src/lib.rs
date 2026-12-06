@@ -85,7 +85,9 @@ pub use self::scan::{
     Nl80211ScanScheduleRequest, Nl80211ScanScheduleStopRequest,
     Nl80211ScanTriggerRequest,
 };
-pub use self::station::{Nl80211StationGetRequest, Nl80211StationHandle};
+pub use self::station::{
+    Nl80211StationDumpRequest, Nl80211StationGetRequest, Nl80211StationHandle,
+};
 pub use self::survey::{
     Nl80211Survey, Nl80211SurveyGetRequest, Nl80211SurveyHandle,
 };
