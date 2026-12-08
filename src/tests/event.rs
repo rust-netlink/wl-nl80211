@@ -23,8 +23,11 @@ use crate::Nl80211Attr;
 use crate::{
     Ieee80211AkmSuite, Ieee80211AuthFrame, Ieee80211EapolFrame, Ieee80211Frame,
     Ieee80211ReasonCode, Ieee80211StatusCode, Nl80211Command, Nl80211Error,
-    Nl80211Event, Nl80211EventRekeyOffload, Nl80211ExternalAuthAction,
-    Nl80211Message, Nl80211RekeyData, Nl80211Ssid, Nl80211WowlanWakeup,
+    Nl80211Event, Nl80211EventDisconnect, Nl80211EventRadarDetect,
+    Nl80211EventRegChange, Nl80211EventRekeyOffload,
+    Nl80211EventStationDeleted, Nl80211EventWiphyRegChange,
+    Nl80211ExternalAuthAction, Nl80211Message, Nl80211RadarEvent,
+    Nl80211RekeyData, Nl80211Ssid, Nl80211WowlanWakeup,
 };
 
 // Ieee80211StatusCode: known IEEE 802.11 status codes map to named variants,
@@ -419,8 +422,96 @@ fn test_captured_disconnect_event() {
         0x06, 0x00, 0x36, 0x00, 0x03, 0x00, 0x00, 0x00,
     ];
     assert_eq!(
-        Nl80211Event::Disconnect(Ieee80211ReasonCode::DeauthLeaving),
+        Nl80211Event::Disconnect(Nl80211EventDisconnect {
+            reason: Ieee80211ReasonCode::DeauthLeaving,
+            from_ap: false,
+        }),
         parse_event(&raw).expect("parse event")
+    );
+}
+
+#[test]
+fn test_captured_disconnect_by_ap_event() {
+    let msg = Nl80211Message {
+        cmd: Nl80211Command::Disconnect,
+        attributes: vec![
+            Nl80211Attr::Wiphy(0),
+            Nl80211Attr::IfIndex(467),
+            Nl80211Attr::ReasonCode(2),
+            Nl80211Attr::DisconnectedByAp,
+        ],
+    };
+    assert_eq!(
+        Nl80211Event::Disconnect(Nl80211EventDisconnect {
+            reason: Ieee80211ReasonCode::PrevAuthNotValid,
+            from_ap: true,
+        }),
+        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+    );
+}
+
+#[test]
+fn test_captured_radar_detect_event() {
+    let msg = Nl80211Message {
+        cmd: Nl80211Command::RadarDetect,
+        attributes: vec![
+            Nl80211Attr::Wiphy(3),
+            Nl80211Attr::WiphyFreq(5260),
+            Nl80211Attr::RadarEvent(Nl80211RadarEvent::Detected),
+        ],
+    };
+    assert_eq!(
+        Nl80211Event::RadarDetect(Nl80211EventRadarDetect {
+            wiphy: Some(3),
+            freq: 5260,
+            event: Nl80211RadarEvent::Detected,
+        }),
+        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+    );
+}
+
+#[test]
+fn test_captured_reg_change_event() {
+    let msg = Nl80211Message {
+        cmd: Nl80211Command::RegChange,
+        attributes: vec![Nl80211Attr::RegAlpha2(*b"CN")],
+    };
+    assert_eq!(
+        Nl80211Event::RegChange(Nl80211EventRegChange {
+            alpha2: Some(*b"CN"),
+        }),
+        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+    );
+}
+
+#[test]
+fn test_captured_wiphy_reg_change_event() {
+    let msg = Nl80211Message {
+        cmd: Nl80211Command::WiphyRegChange,
+        attributes: vec![Nl80211Attr::Wiphy(3), Nl80211Attr::RegAlpha2(*b"US")],
+    };
+    assert_eq!(
+        Nl80211Event::WiphyRegChange(Nl80211EventWiphyRegChange {
+            wiphy: 3,
+            alpha2: Some(*b"US"),
+        }),
+        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+    );
+}
+
+#[test]
+fn test_captured_station_deleted_event() {
+    let mac = [0x02, 0x00, 0x00, 0x00, 0x01, 0x00];
+    let msg = Nl80211Message {
+        cmd: Nl80211Command::DelStation,
+        attributes: vec![Nl80211Attr::IfIndex(7), Nl80211Attr::Mac(mac)],
+    };
+    assert_eq!(
+        Nl80211Event::StationDeleted(Nl80211EventStationDeleted {
+            if_index: Some(7),
+            mac,
+        }),
+        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
     );
 }
 

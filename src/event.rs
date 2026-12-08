@@ -7,8 +7,9 @@ use crate::{
     ETH_ALEN, Ieee80211AkmSuite, Ieee80211AssocRespFrame, Ieee80211AuthFrame,
     Ieee80211EapolFrame, Ieee80211Frame, Ieee80211ReasonCode,
     Ieee80211StatusCode, Nl80211Attr, Nl80211Command, Nl80211CqmRssiEvent,
-    Nl80211Error, Nl80211ExternalAuthAction, Nl80211Message, Nl80211RekeyData,
-    Nl80211Ssid, Nl80211WowlanTriggersSupport, Nl80211WowlanWakeup,
+    Nl80211Error, Nl80211ExternalAuthAction, Nl80211Message, Nl80211RadarEvent,
+    Nl80211RekeyData, Nl80211Ssid, Nl80211WowlanTriggersSupport,
+    Nl80211WowlanWakeup,
 };
 
 /// `NL80211_CMD_AUTHENTICATE` event.
@@ -103,6 +104,57 @@ pub struct Nl80211EventExternalAuth {
     pub message: Nl80211Message,
 }
 
+/// `NL80211_CMD_DISCONNECT` event.
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub struct Nl80211EventDisconnect {
+    /// IEEE 802.11 reason code.
+    pub reason: Ieee80211ReasonCode,
+    /// Whether the AP initiated the disconnect
+    /// (`NL80211_ATTR_DISCONNECTED_BY_AP`).
+    pub from_ap: bool,
+}
+
+/// `NL80211_CMD_RADAR_DETECT` notification.
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub struct Nl80211EventRadarDetect {
+    /// Wiphy the event applies to, when the kernel reports it.
+    pub wiphy: Option<u32>,
+    /// Frequency in MHz.
+    pub freq: u32,
+    /// Radar event type.
+    pub event: Nl80211RadarEvent,
+}
+
+/// `NL80211_CMD_REG_CHANGE` notification.
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub struct Nl80211EventRegChange {
+    /// New regulatory country code, when present.
+    pub alpha2: Option<[u8; 2]>,
+}
+
+/// `NL80211_CMD_WIPHY_REG_CHANGE` notification.
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub struct Nl80211EventWiphyRegChange {
+    /// Wiphy whose regulatory domain changed.
+    pub wiphy: u32,
+    /// New regulatory country code, when present.
+    pub alpha2: Option<[u8; 2]>,
+}
+
+/// `NL80211_CMD_DEL_STATION` notification.
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub struct Nl80211EventStationDeleted {
+    /// Interface index, when the kernel reports it.
+    pub if_index: Option<u32>,
+    /// Deleted station MAC address.
+    pub mac: [u8; ETH_ALEN],
+}
+
 /// A multicast nl80211 event received from the kernel, e.g. on the `mlme`,
 /// `scan` or `config` groups (see [`crate::new_multicast_connection`]).
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -115,7 +167,7 @@ pub enum Nl80211Event {
     /// `NL80211_CMD_CONNECT` event: the connection result.
     ConnectResult(Nl80211EventConnectResult),
     /// `NL80211_CMD_DISCONNECT` event.
-    Disconnect(Ieee80211ReasonCode),
+    Disconnect(Nl80211EventDisconnect),
     /// `NL80211_CMD_DEAUTHENTICATE` event.
     Deauthenticated(Ieee80211ReasonCode),
     /// `NL80211_CMD_DISASSOCIATE` event.
@@ -139,6 +191,14 @@ pub enum Nl80211Event {
     /// `NL80211_CMD_SET_REKEY_OFFLOAD` notification: the driver/firmware
     /// rekeyed the GTK on its own.
     RekeyOffload(Nl80211EventRekeyOffload),
+    /// `NL80211_CMD_RADAR_DETECT` notification.
+    RadarDetect(Nl80211EventRadarDetect),
+    /// `NL80211_CMD_REG_CHANGE` notification.
+    RegChange(Nl80211EventRegChange),
+    /// `NL80211_CMD_WIPHY_REG_CHANGE` notification.
+    WiphyRegChange(Nl80211EventWiphyRegChange),
+    /// `NL80211_CMD_DEL_STATION` notification.
+    StationDeleted(Nl80211EventStationDeleted),
     /// Any other command, preserving all attributes from the raw message.
     Unknown(Nl80211Message),
 }
@@ -168,9 +228,7 @@ impl Nl80211Event {
                                 Ok(parse_connect(&nl_msg))
                             }
                             Nl80211Command::Disconnect => {
-                                Ok(Nl80211Event::Disconnect(
-                                    attr_reason(&nl_msg).into(),
-                                ))
+                                Ok(parse_disconnect(nl_msg))
                             }
                             Nl80211Command::Deauthenticate => {
                                 Ok(match attr_frame_reason(&nl_msg) {
@@ -254,6 +312,44 @@ impl Nl80211Event {
                                     None => Nl80211Event::Unknown(nl_msg),
                                 })
                             }
+                            Nl80211Command::RadarDetect => {
+                                Ok(match parse_radar_detect(&nl_msg) {
+                                    Some(event) => {
+                                        Nl80211Event::RadarDetect(event)
+                                    }
+                                    None => Nl80211Event::Unknown(nl_msg),
+                                })
+                            }
+                            Nl80211Command::RegChange => {
+                                Ok(Nl80211Event::RegChange(
+                                    Nl80211EventRegChange {
+                                        alpha2: attr_reg_alpha2(&nl_msg),
+                                    },
+                                ))
+                            }
+                            Nl80211Command::WiphyRegChange => {
+                                Ok(match attr_wiphy(&nl_msg) {
+                                    Some(wiphy) => {
+                                        Nl80211Event::WiphyRegChange(
+                                            Nl80211EventWiphyRegChange {
+                                                wiphy,
+                                                alpha2: attr_reg_alpha2(
+                                                    &nl_msg,
+                                                ),
+                                            },
+                                        )
+                                    }
+                                    None => Nl80211Event::Unknown(nl_msg),
+                                })
+                            }
+                            Nl80211Command::DelStation => {
+                                Ok(match parse_station_deleted(&nl_msg) {
+                                    Some(event) => {
+                                        Nl80211Event::StationDeleted(event)
+                                    }
+                                    None => Nl80211Event::Unknown(nl_msg),
+                                })
+                            }
                             _ => Ok(Nl80211Event::Unknown(nl_msg)),
                         }
                     }
@@ -268,6 +364,58 @@ impl Nl80211Event {
             )),
         }
     }
+}
+
+fn parse_disconnect(msg: Nl80211Message) -> Nl80211Event {
+    let from_ap = msg
+        .attributes
+        .iter()
+        .any(|attr| matches!(attr, Nl80211Attr::DisconnectedByAp));
+    Nl80211Event::Disconnect(Nl80211EventDisconnect {
+        reason: attr_reason(&msg).into(),
+        from_ap,
+    })
+}
+
+fn parse_radar_detect(msg: &Nl80211Message) -> Option<Nl80211EventRadarDetect> {
+    let freq = msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::WiphyFreq(freq) => Some(*freq),
+        _ => None,
+    })?;
+    let event = msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::RadarEvent(event) => Some(*event),
+        _ => None,
+    })?;
+    let wiphy = attr_wiphy(msg);
+    Some(Nl80211EventRadarDetect { wiphy, freq, event })
+}
+
+fn parse_station_deleted(
+    msg: &Nl80211Message,
+) -> Option<Nl80211EventStationDeleted> {
+    let mac = msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::Mac(mac) => Some(*mac),
+        _ => None,
+    })?;
+    let if_index = msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::IfIndex(if_index) => Some(*if_index),
+        _ => None,
+    });
+    Some(Nl80211EventStationDeleted { if_index, mac })
+}
+
+fn attr_wiphy(msg: &Nl80211Message) -> Option<u32> {
+    msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::Wiphy(wiphy) => Some(*wiphy),
+        _ => None,
+    })
+}
+
+fn attr_reg_alpha2(msg: &Nl80211Message) -> Option<[u8; 2]> {
+    msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::RegAlpha2(alpha2) => Some(*alpha2),
+        _ => None,
+    })
 }
 
 fn parse_external_auth(msg: Nl80211Message) -> Nl80211Event {
