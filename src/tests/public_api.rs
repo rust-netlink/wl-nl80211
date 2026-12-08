@@ -6,7 +6,10 @@ use crate::{
     Ieee80211EhtMcsNssSuppBw, Ieee80211ElementCountry,
     Ieee80211ElementOperating, Ieee80211ElementSubBand, Ieee80211FrameTypeCtl,
     Ieee80211FrameTypeData, Ieee80211FrameTypeExt, Ieee80211FrameTypeMgmt,
-    Nl80211CqmRequestBuilder, Nl80211DfsState, Nl80211KeyRequestBuilder,
+    Nl80211CqmRequestBuilder, Nl80211DfsState, Nl80211EventDisconnect,
+    Nl80211EventRadarDetect, Nl80211EventRegChange, Nl80211EventStationDeleted,
+    Nl80211EventWiphyRegChange, Nl80211KeyRequestBuilder, Nl80211MacAclRequest,
+    Nl80211RadarDetectRequest, Nl80211RegGetRequest, Nl80211RegSetRequest,
     Nl80211RekeyOffloadRequestBuilder, Nl80211StationDumpRequest,
     Nl80211StationGetRequest, Nl80211WmmRule, Nl80211WowlanRequestBuilder,
     genl, packet_nl80211, proto, sys,
@@ -37,6 +40,15 @@ fn reachable_public_types_are_nameable() {
     let _ = type_name::<Option<Nl80211StationDumpRequest>>();
     let _ = type_name::<Option<Nl80211StationGetRequest>>();
     let _ = type_name::<Option<Nl80211WowlanRequestBuilder>>();
+    let _ = type_name::<Option<Nl80211RegGetRequest>>();
+    let _ = type_name::<Option<Nl80211RegSetRequest>>();
+    let _ = type_name::<Option<Nl80211MacAclRequest>>();
+    let _ = type_name::<Option<Nl80211RadarDetectRequest>>();
+    let _ = type_name::<Option<Nl80211EventDisconnect>>();
+    let _ = type_name::<Option<Nl80211EventRadarDetect>>();
+    let _ = type_name::<Option<Nl80211EventRegChange>>();
+    let _ = type_name::<Option<Nl80211EventWiphyRegChange>>();
+    let _ = type_name::<Option<Nl80211EventStationDeleted>>();
     let _ = type_name::<Option<Ieee80211FrameTypeMgmt>>();
     let _ = type_name::<Option<Ieee80211FrameTypeCtl>>();
     let _ = type_name::<Option<Ieee80211FrameTypeData>>();

@@ -83,4 +83,3 @@ required-features = ["tokio_socket"]
 # Upstream AP/regulatory/event attributes, not released yet.
 [patch.crates-io.netlink-packet-nl80211]
 git = "https://github.com/rust-netlink/netlink-packet-nl80211.git"
-rev = "95b55c3e1ac01eed214b312555833e62d658ad80"
