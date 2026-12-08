@@ -24,6 +24,7 @@ fn test_start_ap_builder() {
         .hidden_ssid(NL80211_HIDDEN_SSID_NOT_IN_USE)
         .auth_type(Nl80211AuthType::OpenSystem)
         .control_port(EthernetProtocol::Pae)
+        .ap_isolate(true)
         .ie_probe_resp(ie_probe_resp.clone())
         .ie_assoc_resp(ie_assoc_resp.clone())
         .frequency(2412)
@@ -43,6 +44,7 @@ fn test_start_ap_builder() {
         attrs.contains(&Nl80211Attr::AuthType(Nl80211AuthType::OpenSystem))
     );
     assert!(attrs.contains(&Nl80211Attr::ControlPort));
+    assert!(attrs.contains(&Nl80211Attr::ApIsolate(true)));
     assert!(
         attrs.contains(&Nl80211Attr::ControlPortEthertype(
             EthernetProtocol::Pae
@@ -75,8 +77,10 @@ fn test_new_station_builder() {
         .aid(1)
         .listen_interval(0)
         .flags2(update.clone())
+        .ht_capability(vec![0x11; 26])
+        .he_capability(vec![0x22; 21])
         .build();
-    assert_eq!(7, attrs.len());
+    assert_eq!(9, attrs.len());
     assert!(attrs.contains(&Nl80211Attr::Mac(mac)));
     assert!(attrs.contains(&Nl80211Attr::IfIndex(571)));
     assert!(attrs.contains(&Nl80211Attr::StaSupportedRates(vec![
@@ -86,6 +90,8 @@ fn test_new_station_builder() {
     assert!(attrs.contains(&Nl80211Attr::StaAid(1)));
     assert!(attrs.contains(&Nl80211Attr::StaListenInterval(0)));
     assert!(attrs.contains(&Nl80211Attr::StaFlags2(update)));
+    assert!(attrs.contains(&Nl80211Attr::HtCapability(vec![0x11; 26])));
+    assert!(attrs.contains(&Nl80211Attr::HeCapability(vec![0x22; 21])));
 }
 
 #[test]

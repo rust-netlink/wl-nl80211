@@ -142,6 +142,12 @@ impl Nl80211AttrsBuilder<Nl80211StartAp> {
     pub fn basic_rates(self, rates: Vec<u8>) -> Self {
         self.replace(Nl80211Attr::BssBasicRates(rates))
     }
+
+    /// Prevent direct station-to-station forwarding inside the BSS
+    /// (`NL80211_ATTR_AP_ISOLATE`).
+    pub fn ap_isolate(self, enabled: bool) -> Self {
+        self.replace(Nl80211Attr::ApIsolate(enabled))
+    }
 }
 
 /// Sends a `NL80211_CMD_START_AP` request.

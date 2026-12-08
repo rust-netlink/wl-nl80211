@@ -107,6 +107,17 @@ macro_rules! station_params_builder {
             pub fn supported_oper_classes(self, classes: Vec<u8>) -> Self {
                 self.replace(Nl80211Attr::StaSupportedOperClasses(classes))
             }
+
+            /// HT Capabilities element body (`NL80211_ATTR_HT_CAPABILITY`).
+            pub fn ht_capability(self, capabilities: Vec<u8>) -> Self {
+                self.replace(Nl80211Attr::HtCapability(capabilities))
+            }
+
+            /// HE Capabilities element body without the Element ID Extension
+            /// octet (`NL80211_ATTR_HE_CAPABILITY`).
+            pub fn he_capability(self, capabilities: Vec<u8>) -> Self {
+                self.replace(Nl80211Attr::HeCapability(capabilities))
+            }
         }
     };
 }

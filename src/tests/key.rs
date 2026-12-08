@@ -172,3 +172,26 @@ fn test_new_key_bigtk_convenience() {
         parse_message_attributes(&bigtk)
     );
 }
+
+#[test]
+fn test_new_key_default_beacon() {
+    let bigtk = emit_new_key_attributes(
+        Nl80211Key::new_bigtk(464, vec![0xdd; 16], 6, vec![0x02; 6])
+            .default_beacon(true)
+            .build(),
+    );
+    assert_eq!(
+        vec![
+            Nl80211Attr::IfIndex(464),
+            Nl80211Attr::Key(vec![
+                Nl80211KeyAttr::Data(vec![0xdd; 16]),
+                Nl80211KeyAttr::Cipher(0x000F_AC06),
+                Nl80211KeyAttr::Seq(vec![0x02; 6]),
+                Nl80211KeyAttr::Idx(6),
+                Nl80211KeyAttr::Type(Nl80211KeyType::Group),
+                Nl80211KeyAttr::DefaultBeacon,
+            ]),
+        ],
+        parse_message_attributes(&bigtk)
+    );
+}

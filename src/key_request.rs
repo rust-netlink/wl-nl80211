@@ -32,6 +32,7 @@ impl Nl80211Key {
             seq: None,
             key_type: None,
             default_mgmt: false,
+            default_beacon: false,
             default_types: Vec::new(),
         }
     }
@@ -114,6 +115,7 @@ pub struct Nl80211KeyRequestBuilder {
     seq: Option<Vec<u8>>,
     key_type: Option<Nl80211KeyType>,
     default_mgmt: bool,
+    default_beacon: bool,
     default_types: Vec<Nl80211KeyDefaultType>,
 }
 
@@ -161,6 +163,13 @@ impl Nl80211KeyRequestBuilder {
         self
     }
 
+    /// Mark the key as the default Beacon frame key
+    /// (`NL80211_KEY_DEFAULT_BEACON`), used by an AP installing the BIGTK.
+    pub fn default_beacon(mut self, enable: bool) -> Self {
+        self.default_beacon = enable;
+        self
+    }
+
     /// Traffic types this key is the default for.
     pub fn default_types(
         mut self,
@@ -186,6 +195,9 @@ impl Nl80211KeyRequestBuilder {
         }
         if self.default_mgmt {
             key.push(Nl80211KeyAttr::DefaultMgmt);
+        }
+        if self.default_beacon {
+            key.push(Nl80211KeyAttr::DefaultBeacon);
         }
         if !self.default_types.is_empty() {
             key.push(Nl80211KeyAttr::DefaultTypes(self.default_types));
