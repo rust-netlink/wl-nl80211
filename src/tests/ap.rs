@@ -3,8 +3,9 @@
 use netlink_packet_core::EthernetProtocol;
 
 use crate::{
-    NL80211_HIDDEN_SSID_NOT_IN_USE, Nl80211Attr, Nl80211AuthType,
-    Nl80211Command, Nl80211Ssid, Nl80211StartAp, Nl80211StationAdd,
+    NL80211_HIDDEN_SSID_NOT_IN_USE, Nl80211AclPolicy, Nl80211Attr,
+    Nl80211AuthType, Nl80211ChannelWidth, Nl80211Command, Nl80211MacAcl,
+    Nl80211RadarDetect, Nl80211Ssid, Nl80211StartAp, Nl80211StationAdd,
     Nl80211StationDel, Nl80211StationFlagUpdate, Nl80211StationFlags,
     Nl80211StationSet, Nl80211StopAp,
 };
@@ -129,6 +130,41 @@ fn test_del_station_builder() {
     let attrs = Nl80211StationDel::new(571, mac).build();
     assert_eq!(
         vec![Nl80211Attr::IfIndex(571), Nl80211Attr::Mac(mac)],
+        attrs
+    );
+}
+
+#[test]
+fn test_radar_detect_builder() {
+    let attrs = Nl80211RadarDetect::new(7)
+        .frequency(5260)
+        .channel_width(Nl80211ChannelWidth::Mhz(80))
+        .center_frequency(5290)
+        .build();
+    assert_eq!(
+        vec![
+            Nl80211Attr::IfIndex(7),
+            Nl80211Attr::WiphyFreq(5260),
+            Nl80211Attr::ChannelWidth(Nl80211ChannelWidth::Mhz(80)),
+            Nl80211Attr::CenterFreq1(5290),
+        ],
+        attrs
+    );
+}
+
+#[test]
+fn test_mac_acl_builder() {
+    let mac = [0x02, 0x00, 0x00, 0x00, 0x01, 0x00];
+    let attrs = Nl80211MacAcl::new(7)
+        .policy(Nl80211AclPolicy::DenyUnlessListed)
+        .macs(vec![mac])
+        .build();
+    assert_eq!(
+        vec![
+            Nl80211Attr::IfIndex(7),
+            Nl80211Attr::AclPolicy(Nl80211AclPolicy::DenyUnlessListed),
+            Nl80211Attr::MacAddrs(vec![mac]),
+        ],
         attrs
     );
 }

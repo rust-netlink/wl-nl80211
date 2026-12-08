@@ -11,7 +11,8 @@ use netlink_packet_generic::GenlMessage;
 
 use crate::{
     Nl80211ConnectionHandle, Nl80211Error, Nl80211InterfaceHandle,
-    Nl80211Message, Nl80211ScanHandle, Nl80211StartApRequest,
+    Nl80211MacAclRequest, Nl80211Message, Nl80211RadarDetectRequest,
+    Nl80211RegHandle, Nl80211ScanHandle, Nl80211StartApRequest,
     Nl80211StationAddRequest, Nl80211StationDelRequest, Nl80211StationHandle,
     Nl80211StationSetRequest, Nl80211StopApRequest, Nl80211SurveyHandle,
     Nl80211WiphyHandle,
@@ -57,6 +58,11 @@ impl Nl80211Handle {
         Nl80211SurveyHandle::new(self.clone())
     }
 
+    // equivalent to `iw reg get` / `iw reg set` commands
+    pub fn reg(&self) -> Nl80211RegHandle {
+        Nl80211RegHandle::new(self.clone())
+    }
+
     /// Start an access point (`NL80211_CMD_START_AP`). The attributes are
     /// normally produced by [`crate::Nl80211StartAp`].
     pub fn start_ap(
@@ -97,6 +103,23 @@ impl Nl80211Handle {
         attributes: Vec<crate::Nl80211Attr>,
     ) -> Nl80211StationDelRequest {
         Nl80211StationDelRequest::new(self.clone(), attributes)
+    }
+
+    /// Configure the station MAC ACL (`NL80211_CMD_SET_MAC_ACL`).
+    pub fn set_mac_acl(
+        &self,
+        attributes: Vec<crate::Nl80211Attr>,
+    ) -> Nl80211MacAclRequest {
+        Nl80211MacAclRequest::new(self.clone(), attributes)
+    }
+
+    /// Start DFS channel availability check
+    /// (`NL80211_CMD_RADAR_DETECT`).
+    pub fn radar_detect(
+        &self,
+        attributes: Vec<crate::Nl80211Attr>,
+    ) -> Nl80211RadarDetectRequest {
+        Nl80211RadarDetectRequest::new(self.clone(), attributes)
     }
 
     pub async fn request(

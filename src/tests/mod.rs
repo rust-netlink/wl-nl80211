@@ -8,6 +8,7 @@ mod cqm;
 mod event;
 mod key;
 mod public_api;
+mod reg;
 mod roaming;
 mod scan;
 mod wowlan;
