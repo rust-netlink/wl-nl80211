@@ -59,15 +59,12 @@ impl Nl80211ExternalAuthRequest {
 
     /// Send the `NL80211_CMD_EXTERNAL_AUTH` request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
-        let Nl80211ExternalAuthRequest {
-            mut handle,
-            attributes,
-        } = self;
+        let Nl80211ExternalAuthRequest { handle, attributes } = self;
 
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::ExternalAuth, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
-        nl80211_execute_ack(&mut handle, nl80211_msg, flags).await
+        nl80211_execute_ack(&handle, nl80211_msg, flags).await
     }
 }

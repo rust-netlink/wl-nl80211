@@ -54,7 +54,7 @@ impl Nl80211WiphyGetRequest {
         self,
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
     {
-        let Nl80211WiphyGetRequest { mut handle, filter } = self;
+        let Nl80211WiphyGetRequest { handle, filter } = self;
 
         let mut attributes = vec![Nl80211Attr::SplitWiphyDump];
 
@@ -67,7 +67,7 @@ impl Nl80211WiphyGetRequest {
 
         let flags = NLM_F_REQUEST | NLM_F_DUMP;
 
-        nl80211_execute(&mut handle, nl80211_msg, flags).await
+        nl80211_execute(&handle, nl80211_msg, flags).await
     }
 
     /// Execute the request and coalesce split wiphy dump chunks into one

@@ -71,13 +71,10 @@ impl Nl80211SetPmksaRequest {
     /// Fails with `-EOPNOTSUPP` when the driver has no `set_pmksa` op
     /// (e.g. mac80211-based drivers without AP-side PMKSA caching).
     pub async fn execute(self) -> Result<(), Nl80211Error> {
-        let Nl80211SetPmksaRequest {
-            mut handle,
-            attributes,
-        } = self;
+        let Nl80211SetPmksaRequest { handle, attributes } = self;
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::SetPmksa, attributes);
-        nl80211_execute_ack(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
+        nl80211_execute_ack(&handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }
 }
@@ -97,13 +94,10 @@ impl Nl80211DelPmksaRequest {
 
     /// Send the `NL80211_CMD_DEL_PMKSA` request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
-        let Nl80211DelPmksaRequest {
-            mut handle,
-            attributes,
-        } = self;
+        let Nl80211DelPmksaRequest { handle, attributes } = self;
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::DelPmksa, attributes);
-        nl80211_execute_ack(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
+        nl80211_execute_ack(&handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }
 }
@@ -124,13 +118,10 @@ impl Nl80211FlushPmksaRequest {
     /// Send the `NL80211_CMD_FLUSH_PMKSA` request (drop every driver
     /// PMKSA cache entry of the interface).
     pub async fn execute(self) -> Result<(), Nl80211Error> {
-        let Nl80211FlushPmksaRequest {
-            mut handle,
-            attributes,
-        } = self;
+        let Nl80211FlushPmksaRequest { handle, attributes } = self;
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::FlushPmksa, attributes);
-        nl80211_execute_ack(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
+        nl80211_execute_ack(&handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }
 }
@@ -171,13 +162,10 @@ impl Nl80211SetPmkRequest {
 
     /// Send the `NL80211_CMD_SET_PMK` request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
-        let Nl80211SetPmkRequest {
-            mut handle,
-            attributes,
-        } = self;
+        let Nl80211SetPmkRequest { handle, attributes } = self;
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::SetPmk, attributes);
-        nl80211_execute_ack(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
+        nl80211_execute_ack(&handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }
 }
@@ -198,13 +186,10 @@ impl Nl80211DelPmkRequest {
     /// Send the `NL80211_CMD_DEL_PMK` request (clear the PMK previously
     /// set via [`Nl80211SetPmkRequest`]).
     pub async fn execute(self) -> Result<(), Nl80211Error> {
-        let Nl80211DelPmkRequest {
-            mut handle,
-            attributes,
-        } = self;
+        let Nl80211DelPmkRequest { handle, attributes } = self;
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::DelPmk, attributes);
-        nl80211_execute_ack(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
+        nl80211_execute_ack(&handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }
 }

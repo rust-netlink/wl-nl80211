@@ -23,10 +23,7 @@ impl Nl80211ScanGetRequest {
         self,
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
     {
-        let Nl80211ScanGetRequest {
-            mut handle,
-            if_index,
-        } = self;
+        let Nl80211ScanGetRequest { handle, if_index } = self;
 
         let attributes = vec![Nl80211Attr::IfIndex(if_index)];
         let nl80211_msg =
@@ -34,6 +31,6 @@ impl Nl80211ScanGetRequest {
 
         let flags = NLM_F_REQUEST | NLM_F_DUMP;
 
-        nl80211_execute(&mut handle, nl80211_msg, flags).await
+        nl80211_execute(&handle, nl80211_msg, flags).await
     }
 }

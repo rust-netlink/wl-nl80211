@@ -130,15 +130,12 @@ impl Nl80211AssociateRequest {
     /// the association result is delivered asynchronously as a
     /// `NL80211_CMD_ASSOCIATE` event on the multicast group.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
-        let Nl80211AssociateRequest {
-            mut handle,
-            attributes,
-        } = self;
+        let Nl80211AssociateRequest { handle, attributes } = self;
 
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::Associate, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
-        nl80211_execute_ack(&mut handle, nl80211_msg, flags).await
+        nl80211_execute_ack(&handle, nl80211_msg, flags).await
     }
 }
