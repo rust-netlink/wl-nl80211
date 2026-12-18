@@ -159,7 +159,8 @@ pub struct Nl80211EventStationDeleted {
 /// interface, the peer MAC (`NL80211_ATTR_MAC`, when the kernel included
 /// it) and the full list of `NL80211_ATTR_CQM` sub-attributes.
 #[derive(Debug, PartialEq, Eq, Clone)]
-pub struct Nl80211CqmRssiEvent {
+#[non_exhaustive]
+pub struct Nl80211EventCqmRssi {
     /// `NL80211_ATTR_WIPHY`: the wiphy index of the reporting interface.
     pub wiphy: u32,
     /// `NL80211_ATTR_IFINDEX`: the interface index.
@@ -203,7 +204,7 @@ pub enum Nl80211Event {
     /// `NL80211_CMD_SET_WOWLAN` wake notification.
     WowlanWakeup(Vec<Nl80211WowlanTrigger>),
     /// `NL80211_CMD_NOTIFY_CQM` event.
-    CqmRssi(Nl80211CqmRssiEvent),
+    CqmRssi(Nl80211EventCqmRssi),
     /// `NL80211_CMD_SET_REKEY_OFFLOAD` notification: the driver/firmware
     /// rekeyed the GTK on its own.
     RekeyOffload(Nl80211EventRekeyOffload),
@@ -625,7 +626,7 @@ fn parse_cqm(msg: &Nl80211Message) -> Nl80211Event {
             _ => {}
         }
     }
-    Nl80211Event::CqmRssi(Nl80211CqmRssiEvent {
+    Nl80211Event::CqmRssi(Nl80211EventCqmRssi {
         wiphy,
         if_index,
         mac,
