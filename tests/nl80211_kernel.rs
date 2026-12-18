@@ -16,8 +16,6 @@
 
 use std::process::{Command, Stdio};
 
-use futures_util::TryStreamExt;
-
 use wl_nl80211::{
     ErrorKind, Nl80211Handle, Nl80211IfaceParsed, Nl80211Iftype,
     Nl80211ScanParsed, Nl80211Ssid, Nl80211WiphyParsed,
@@ -186,13 +184,7 @@ async fn iface_get_by_name_and_set_parsed_round_trip() {
         .scan()
         .trigger_parsed_with_wiphy(scan, &wiphy)
         .expect("failed to build scan request");
-    let mut stream = request.execute().await;
-    while stream
-        .try_next()
-        .await
-        .expect("scan request failed")
-        .is_some()
-    {}
+    request.execute().await.expect("scan request failed");
     let _bss = handle
         .scan()
         .dump_parsed(if_index)

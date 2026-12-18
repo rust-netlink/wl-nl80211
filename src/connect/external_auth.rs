@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: MIT
 
-use futures_core::TryStream;
 use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
-use netlink_packet_generic::GenlMessage;
 
 use crate::{
     Ieee80211Pmkid, Ieee80211StatusCode, Nl80211Attr, Nl80211AttrsBuilder,
     Nl80211Command, Nl80211Error, Nl80211Handle, Nl80211Message,
-    nl80211_execute,
+    nl80211_execute_ack,
 };
 
 /// Helper to build the attribute list for a `NL80211_CMD_EXTERNAL_AUTH`
@@ -60,10 +58,7 @@ impl Nl80211ExternalAuthRequest {
     }
 
     /// Send the `NL80211_CMD_EXTERNAL_AUTH` request.
-    pub async fn execute(
-        self,
-    ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
-    {
+    pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Nl80211ExternalAuthRequest {
             mut handle,
             attributes,
@@ -73,6 +68,6 @@ impl Nl80211ExternalAuthRequest {
             Nl80211Message::new(Nl80211Command::ExternalAuth, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
-        nl80211_execute(&mut handle, nl80211_msg, flags).await
+        nl80211_execute_ack(&mut handle, nl80211_msg, flags).await
     }
 }

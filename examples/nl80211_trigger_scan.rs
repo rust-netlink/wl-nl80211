@@ -39,12 +39,7 @@ async fn dump_scan(if_index: u32) -> Result<(), Box<dyn std::error::Error>> {
         .passive(true)
         .build();
 
-    let mut scan_handle = handle.scan().trigger(attrs).execute().await;
-
-    let mut msgs = Vec::new();
-    while let Some(msg) = scan_handle.try_next().await? {
-        msgs.push(msg);
-    }
+    handle.scan().trigger(attrs).execute().await?;
     tokio::time::sleep(std::time::Duration::from_millis(duration.into())).await;
 
     let mut dump = handle.scan().dump(if_index).execute().await;

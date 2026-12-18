@@ -2,7 +2,6 @@
 
 use std::env::args;
 
-use futures_util::stream::TryStreamExt;
 use netlink_packet_core::{DecodeError, ErrorContext};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -41,6 +40,5 @@ async fn set_wiphy_params(if_index: u32) {
         .center_frequency(5180)
         .build();
 
-    let mut channel_handle = handle.wiphy().set(attrs).execute().await;
-    channel_handle.try_next().await.unwrap();
+    handle.wiphy().set(attrs).execute().await.unwrap();
 }

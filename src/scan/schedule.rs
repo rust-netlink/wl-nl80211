@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MIT
 
-use futures_core::TryStream;
 use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
-use netlink_packet_generic::GenlMessage;
 
 use crate::{
     Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Handle, Nl80211Message,
-    nl80211_execute,
+    nl80211_execute_ack,
 };
 
 #[derive(Debug, Clone)]
@@ -23,10 +21,7 @@ impl Nl80211ScanScheduleRequest {
         Self { handle, attributes }
     }
 
-    pub async fn execute(
-        self,
-    ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
-    {
+    pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Self {
             mut handle,
             attributes,
@@ -36,7 +31,7 @@ impl Nl80211ScanScheduleRequest {
             Nl80211Message::new(Nl80211Command::StartSchedScan, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
-        nl80211_execute(&mut handle, nl80211_msg, flags).await
+        nl80211_execute_ack(&mut handle, nl80211_msg, flags).await
     }
 }
 
@@ -54,10 +49,7 @@ impl Nl80211ScanScheduleStopRequest {
         Self { handle, attributes }
     }
 
-    pub async fn execute(
-        self,
-    ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
-    {
+    pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Self {
             mut handle,
             attributes,
@@ -67,6 +59,6 @@ impl Nl80211ScanScheduleStopRequest {
             Nl80211Message::new(Nl80211Command::StopSchedScan, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
-        nl80211_execute(&mut handle, nl80211_msg, flags).await
+        nl80211_execute_ack(&mut handle, nl80211_msg, flags).await
     }
 }

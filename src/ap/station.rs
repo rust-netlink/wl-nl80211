@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: MIT
 
-use futures_core::TryStream;
 use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
-use netlink_packet_generic::GenlMessage;
 
 use crate::{
     Ieee80211CapabilityInfo, Ieee80211ElementHeCap, Ieee80211ElementHtCap,
     Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command, Nl80211Error,
-    Nl80211Handle, Nl80211Message, Nl80211StaFlagUpdate, nl80211_execute,
+    Nl80211Handle, Nl80211Message, Nl80211StaFlagUpdate, nl80211_execute_ack,
 };
 
 macro_rules! station_builder {
@@ -41,17 +39,12 @@ macro_rules! station_builder {
                 Self { handle, attributes }
             }
 
-            pub async fn execute(
-                self,
-            ) -> impl TryStream<
-                Ok = GenlMessage<Nl80211Message>,
-                Error = Nl80211Error,
-            > {
+            pub async fn execute(self) -> Result<(), Nl80211Error> {
                 let Self {
                     mut handle,
                     attributes,
                 } = self;
-                nl80211_execute(
+                nl80211_execute_ack(
                     &mut handle,
                     Nl80211Message::new($cmd, attributes),
                     NLM_F_REQUEST | NLM_F_ACK,

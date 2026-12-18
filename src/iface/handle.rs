@@ -137,20 +137,14 @@ impl Nl80211InterfaceHandle {
             None
         };
 
-        let mut stream = Nl80211InterfaceSetRequest::new(
-            self.0.clone(),
-            set_iface.attributes,
-        )
-        .execute()
-        .await;
-        while stream.try_next().await?.is_some() {}
+        Nl80211InterfaceSetRequest::new(self.0.clone(), set_iface.attributes)
+            .execute()
+            .await?;
 
         if let Some(msg) = set_wiphy {
-            let mut stream =
-                Nl80211WiphySetRequest::new(self.0.clone(), msg.attributes)
-                    .execute()
-                    .await;
-            while stream.try_next().await?.is_some() {}
+            Nl80211WiphySetRequest::new(self.0.clone(), msg.attributes)
+                .execute()
+                .await?;
         }
         Ok(())
     }

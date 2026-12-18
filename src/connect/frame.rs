@@ -7,6 +7,7 @@ use netlink_packet_generic::GenlMessage;
 use crate::{
     Ieee80211FrameType, Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command,
     Nl80211Error, Nl80211Handle, Nl80211Message, nl80211_execute,
+    nl80211_execute_ack,
 };
 
 /// Helper to build the attribute list for a `NL80211_CMD_FRAME` request, used
@@ -123,10 +124,7 @@ impl Nl80211RegisterFrameRequest {
     }
 
     /// Send the `NL80211_CMD_REGISTER_FRAME` request.
-    pub async fn execute(
-        self,
-    ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
-    {
+    pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Nl80211RegisterFrameRequest {
             mut handle,
             attributes,
@@ -136,7 +134,7 @@ impl Nl80211RegisterFrameRequest {
             Nl80211Message::new(Nl80211Command::RegisterFrame, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
-        nl80211_execute(&mut handle, nl80211_msg, flags).await
+        nl80211_execute_ack(&mut handle, nl80211_msg, flags).await
     }
 }
 
@@ -201,10 +199,7 @@ impl Nl80211ControlPortFrameRequest {
     /// A successful return only means the kernel accepted the frame for
     /// transmission; the peer's response arrives as a
     /// `NL80211_CMD_CONTROL_PORT_FRAME` event.
-    pub async fn execute(
-        self,
-    ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
-    {
+    pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Nl80211ControlPortFrameRequest {
             mut handle,
             attributes,
@@ -214,6 +209,6 @@ impl Nl80211ControlPortFrameRequest {
             Nl80211Message::new(Nl80211Command::ControlPortFrame, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
-        nl80211_execute(&mut handle, nl80211_msg, flags).await
+        nl80211_execute_ack(&mut handle, nl80211_msg, flags).await
     }
 }
