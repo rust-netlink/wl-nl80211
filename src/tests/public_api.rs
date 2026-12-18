@@ -3,16 +3,19 @@
 use std::any::type_name;
 
 use crate::{
-    Ieee80211EhtMcsNssSuppBw, Ieee80211ElementCountry,
+    ErrorKind, Ieee80211EhtMcsNssSuppBw, Ieee80211ElementCountry,
     Ieee80211ElementOperating, Ieee80211ElementSubBand, Ieee80211FrameTypeCtl,
     Ieee80211FrameTypeData, Ieee80211FrameTypeExt, Ieee80211FrameTypeMgmt,
-    Nl80211CqmRequestBuilder, Nl80211DfsState, Nl80211EventDisconnect,
+    Nl80211BssParsed, Nl80211ConnectParsed, Nl80211CqmRequestBuilder,
+    Nl80211DfsState, Nl80211Error, Nl80211EventDisconnect,
     Nl80211EventRadarDetect, Nl80211EventRegChange, Nl80211EventStationDeleted,
-    Nl80211EventWiphyRegChange, Nl80211KeyRequestBuilder, Nl80211MacAclRequest,
-    Nl80211RadarDetectRequest, Nl80211RegGetRequest, Nl80211RegSetRequest,
-    Nl80211RekeyOffloadRequestBuilder, Nl80211StationDumpRequest,
-    Nl80211StationGetRequest, Nl80211WmmRule, Nl80211WowlanRequestBuilder,
-    genl, packet_nl80211, proto, sys,
+    Nl80211EventWiphyRegChange, Nl80211IfaceParsed, Nl80211KeyParsed,
+    Nl80211KeyRequestBuilder, Nl80211MacAclRequest, Nl80211RadarDetectRequest,
+    Nl80211RegGetRequest, Nl80211RegSetRequest,
+    Nl80211RekeyOffloadRequestBuilder, Nl80211ScanParsed,
+    Nl80211StationDumpRequest, Nl80211StationGetRequest, Nl80211TxPowerSetting,
+    Nl80211WiphyParsed, Nl80211WmmRule, Nl80211WowlanRequestBuilder, genl,
+    packet_nl80211, proto, sys,
 };
 
 #[test]
@@ -59,4 +62,13 @@ fn reachable_public_types_are_nameable() {
     let _ = type_name::<Option<Ieee80211EhtMcsNssSuppBw>>();
     let _ = type_name::<Option<Nl80211DfsState>>();
     let _ = type_name::<Option<Nl80211WmmRule>>();
+    let _ = type_name::<Option<Nl80211TxPowerSetting>>();
+    let _ = type_name::<Option<ErrorKind>>();
+    let _ = type_name::<Option<Nl80211Error>>();
+    let _ = type_name::<Option<Nl80211BssParsed>>();
+    let _ = type_name::<Option<Nl80211ConnectParsed>>();
+    let _ = type_name::<Option<Nl80211IfaceParsed>>();
+    let _ = type_name::<Option<Nl80211KeyParsed>>();
+    let _ = type_name::<Option<Nl80211ScanParsed>>();
+    let _ = type_name::<Option<Nl80211WiphyParsed>>();
 }

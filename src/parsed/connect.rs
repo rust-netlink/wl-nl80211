@@ -639,4 +639,16 @@ mod tests {
         let err = config.build(Nl80211Command::GetScan).unwrap_err();
         assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
     }
+
+    #[test]
+    fn oversized_attribute_is_reported_as_invalid_input() {
+        let config = Nl80211ConnectParsed {
+            if_index: Some(7),
+            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            ie: Some(vec![0u8; u16::MAX as usize]),
+            ..Default::default()
+        };
+        let err = config.build(Nl80211Command::Connect).unwrap_err();
+        assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
+    }
 }
