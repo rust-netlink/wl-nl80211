@@ -27,7 +27,7 @@ crate and re-exported here for compatibility.
 - Typed attribute construction with `Nl80211AttrsBuilder`, including
   replace, append, remove, and sorted output.
 - Asynchronous sockets for Tokio through the default `tokio_socket`
-  feature, or smol through the `smol_socket` feature.
+  feature, or runtimes that drive `async-io` through the `async_io` feature.
 - Re-exports of `genetlink`, the netlink packet and protocol crates, and
   public nl80211 packet types.
 - Rust 1.85 or newer.
@@ -64,12 +64,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 Operations that modify wireless state generally require `CAP_NET_ADMIN`,
-usually provided by running the program as root. For smol support, disable
-default features and enable `smol_socket`:
+usually provided by running the program as root. For async I/O support, disable
+default features and enable `async_io`:
 
 ```toml
 [dependencies]
-wl-nl80211 = { version = "1.0.0-rc1", default-features = false, features = ["smol_socket"] }
+wl-nl80211 = { version = "1.0.0-rc1", default-features = false, features = ["async_io"] }
 ```
 
 Use `new_connection_with_socket()` and

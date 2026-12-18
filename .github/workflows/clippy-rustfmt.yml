@@ -30,8 +30,8 @@ jobs:
       - name: clippy-tokio-socket
         run: cargo clippy --all-targets -- -D warnings
 
-      - name: clippy-smol-socket
+      - name: clippy-async-io
         run: |
             cargo clippy \
-              --all-targets --no-default-features --features smol_socket \
+              --all-targets --no-default-features --features async_io \
               -- -D warnings
