@@ -31,6 +31,7 @@ impl Nl80211AttrsBuilder<Nl80211MacAcl> {
 }
 
 /// Sends a `NL80211_CMD_SET_MAC_ACL` request.
+#[derive(Debug, Clone)]
 pub struct Nl80211MacAclRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

@@ -9,6 +9,7 @@ use crate::{
     nl80211_execute,
 };
 
+#[derive(Debug, Clone)]
 pub struct Nl80211ScanGetRequest {
     handle: Nl80211Handle,
     if_index: u32,

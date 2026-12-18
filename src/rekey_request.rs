@@ -83,6 +83,7 @@ impl Nl80211RekeyOffloadRequestBuilder {
 }
 
 /// Sends a `NL80211_CMD_SET_REKEY_OFFLOAD` request.
+#[derive(Debug, Clone)]
 pub struct Nl80211RekeyOffloadRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

@@ -9,6 +9,7 @@ use crate::{
     nl80211_execute,
 };
 
+#[derive(Debug, Clone)]
 pub struct Nl80211InterfaceGetRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

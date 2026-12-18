@@ -42,6 +42,7 @@ impl Nl80211Reg {
 }
 
 /// Sends a `NL80211_CMD_GET_REG` request.
+#[derive(Debug, Clone)]
 pub struct Nl80211RegGetRequest {
     handle: Nl80211Handle,
     filter: Option<Nl80211Attr>,
@@ -81,6 +82,7 @@ impl Nl80211RegGetRequest {
 }
 
 /// Sends a `NL80211_CMD_REQ_SET_REG` request.
+#[derive(Debug, Clone)]
 pub struct Nl80211RegSetRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

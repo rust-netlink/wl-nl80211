@@ -40,6 +40,7 @@ impl Nl80211AttrsBuilder<Nl80211Frame> {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Nl80211FrameRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,
@@ -107,6 +108,7 @@ impl Nl80211AttrsBuilder<Nl80211RegisterFrame> {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Nl80211RegisterFrameRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,
@@ -175,6 +177,7 @@ impl Nl80211AttrsBuilder<Nl80211ControlPortFrame> {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Nl80211ControlPortFrameRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

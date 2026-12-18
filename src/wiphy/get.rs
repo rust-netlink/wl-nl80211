@@ -10,6 +10,7 @@ use crate::{
     Nl80211WiphyParsed, nl80211_execute,
 };
 
+#[derive(Debug, Clone)]
 pub struct Nl80211WiphyGetRequest {
     handle: Nl80211Handle,
     filter: Option<Nl80211Attr>,

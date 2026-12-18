@@ -33,6 +33,7 @@ impl Nl80211AttrsBuilder<Nl80211Disconnect> {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Nl80211DisconnectRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

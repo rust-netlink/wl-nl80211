@@ -44,6 +44,7 @@ impl Nl80211AttrsBuilder<Nl80211ExternalAuth> {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Nl80211ExternalAuthRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

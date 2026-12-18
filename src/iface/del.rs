@@ -7,6 +7,7 @@ use crate::{
 use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
 
 /// Request for deleting an 802.11 interface.
+#[derive(Debug, Clone)]
 pub struct Nl80211InterfaceDeleteRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,
