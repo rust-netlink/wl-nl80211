@@ -4,11 +4,12 @@ use futures_util::TryStreamExt;
 use netlink_packet_core::Nla;
 
 use crate::{
-    Nl80211Attr, Nl80211AttrsBuilder, Nl80211BssParsed, Nl80211Error,
-    Nl80211Handle, Nl80211ScanFlags, Nl80211ScanGetRequest,
-    Nl80211ScanScheduleRequest, Nl80211ScanScheduleStopRequest,
-    Nl80211ScanTriggerRequest, Nl80211SchedScanMatch, Nl80211SchedScanPlan,
-    Nl80211Ssid,
+    Nl80211Attr, Nl80211AttrsBuilder, Nl80211BssParsed, Nl80211Command,
+    Nl80211Error, Nl80211Handle, Nl80211ScanFlags, Nl80211ScanGetRequest,
+    Nl80211ScanParsed, Nl80211ScanScheduleRequest,
+    Nl80211ScanScheduleStopRequest, Nl80211ScanTriggerRequest,
+    Nl80211SchedScanMatch, Nl80211SchedScanPlan, Nl80211Ssid,
+    Nl80211WiphyParsed,
 };
 
 #[derive(Debug, Clone)]
@@ -57,12 +58,64 @@ impl Nl80211ScanHandle {
         Nl80211ScanTriggerRequest::new(self.0.clone(), attributes)
     }
 
+    /// Trigger a scan using the validated high-level configuration.
+    pub fn trigger_parsed(
+        &self,
+        parsed: Nl80211ScanParsed,
+    ) -> Result<Nl80211ScanTriggerRequest, Nl80211Error> {
+        let msg = parsed.build(Nl80211Command::TriggerScan)?;
+        Ok(Nl80211ScanTriggerRequest::new(
+            self.0.clone(),
+            msg.attributes,
+        ))
+    }
+
+    /// Trigger a scan checking the device limits of `wiphy`.
+    pub fn trigger_parsed_with_wiphy(
+        &self,
+        parsed: Nl80211ScanParsed,
+        wiphy: &Nl80211WiphyParsed,
+    ) -> Result<Nl80211ScanTriggerRequest, Nl80211Error> {
+        let msg =
+            parsed.build_with_wiphy(Nl80211Command::TriggerScan, wiphy)?;
+        Ok(Nl80211ScanTriggerRequest::new(
+            self.0.clone(),
+            msg.attributes,
+        ))
+    }
+
     /// Start a scan schedule (equivalent to `iw dev DEVICE scan sched_start`)
     pub fn schedule_start(
         &self,
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211ScanScheduleRequest {
         Nl80211ScanScheduleRequest::new(self.0.clone(), attributes)
+    }
+
+    /// Start a scheduled scan using the validated high-level configuration.
+    pub fn schedule_start_parsed(
+        &self,
+        parsed: Nl80211ScanParsed,
+    ) -> Result<Nl80211ScanScheduleRequest, Nl80211Error> {
+        let msg = parsed.build(Nl80211Command::StartSchedScan)?;
+        Ok(Nl80211ScanScheduleRequest::new(
+            self.0.clone(),
+            msg.attributes,
+        ))
+    }
+
+    /// Start a scheduled scan checking the device limits of `wiphy`.
+    pub fn schedule_start_parsed_with_wiphy(
+        &self,
+        parsed: Nl80211ScanParsed,
+        wiphy: &Nl80211WiphyParsed,
+    ) -> Result<Nl80211ScanScheduleRequest, Nl80211Error> {
+        let msg =
+            parsed.build_with_wiphy(Nl80211Command::StartSchedScan, wiphy)?;
+        Ok(Nl80211ScanScheduleRequest::new(
+            self.0.clone(),
+            msg.attributes,
+        ))
     }
 
     /// Stop all scan schedules on the given interface

@@ -3,11 +3,13 @@
 mod bss;
 mod connect;
 mod iface;
+mod scan;
 mod wiphy;
 
 pub use self::{
     bss::Nl80211BssParsed, connect::Nl80211ConnectParsed,
-    iface::Nl80211IfaceParsed, wiphy::Nl80211WiphyParsed,
+    iface::Nl80211IfaceParsed, scan::Nl80211ScanParsed,
+    wiphy::Nl80211WiphyParsed,
 };
 
 use netlink_packet_core::Nla;
