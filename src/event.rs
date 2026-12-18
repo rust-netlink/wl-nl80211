@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT
 
 use genetlink::RawGenlMessage;
-use netlink_packet_core::{NetlinkMessage, NetlinkPayload, Nla};
+use netlink_packet_core::{
+    Emitable, NetlinkMessage, NetlinkPayload, Parseable,
+};
 
 use crate::{
     ETH_ALEN, Ieee80211AkmSuite, Ieee80211AssocRespFrame, Ieee80211AuthFrame,
     Ieee80211EapolFrame, Ieee80211Frame, Ieee80211ReasonCode,
-    Ieee80211StatusCode, Nl80211Attr, Nl80211Command, Nl80211CqmRssiEvent,
+    Ieee80211StatusCode, Nl80211Attr, Nl80211Command, Nl80211CqmAttr,
     Nl80211Error, Nl80211ExternalAuthAction, Nl80211Message, Nl80211RadarEvent,
-    Nl80211RekeyData, Nl80211Ssid, Nl80211WowlanTriggersSupport,
-    Nl80211WowlanWakeup,
+    Nl80211RekeyData, Nl80211Ssid, Nl80211WowlanTrigger,
 };
 
 /// `NL80211_CMD_AUTHENTICATE` event.
@@ -155,6 +156,23 @@ pub struct Nl80211EventStationDeleted {
     pub mac: [u8; ETH_ALEN],
 }
 
+/// A `NL80211_CMD_NOTIFY_CQM` event reported by the kernel: the
+/// `NL80211_ATTR_WIPHY` / `NL80211_ATTR_IFINDEX` of the reporting
+/// interface, the peer MAC (`NL80211_ATTR_MAC`, when the kernel included
+/// it) and the full list of `NL80211_ATTR_CQM` sub-attributes.
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub struct Nl80211CqmRssiEvent {
+    /// `NL80211_ATTR_WIPHY`: the wiphy index of the reporting interface.
+    pub wiphy: u32,
+    /// `NL80211_ATTR_IFINDEX`: the interface index.
+    pub if_index: u32,
+    /// `NL80211_ATTR_MAC`: the peer MAC, when the kernel included it.
+    pub mac: Option<[u8; ETH_ALEN]>,
+    /// The nested `NL80211_ATTR_CQM` sub-attributes
+    /// (`RssiThresholdEvent`, `RssiLevel`, ...).
+    pub events: Vec<Nl80211CqmAttr>,
+}
+
 /// A multicast nl80211 event received from the kernel, e.g. on the `mlme`,
 /// `scan` or `config` groups (see [`crate::new_multicast_connection`]).
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -185,7 +203,7 @@ pub enum Nl80211Event {
     /// `NL80211_CMD_EXTERNAL_AUTH` event.
     ExternalAuth(Nl80211EventExternalAuth),
     /// `NL80211_CMD_SET_WOWLAN` wake notification.
-    WowlanWakeup(Vec<Nl80211WowlanWakeup>),
+    WowlanWakeup(Vec<Nl80211WowlanTrigger>),
     /// `NL80211_CMD_NOTIFY_CQM` event.
     CqmRssi(Nl80211CqmRssiEvent),
     /// `NL80211_CMD_SET_REKEY_OFFLOAD` notification: the driver/firmware
@@ -208,7 +226,8 @@ impl Nl80211Event {
     /// groups into a typed event.
     ///
     /// The `NetlinkMessage<RawGenlMessage>` values come from the
-    /// `UnboundedReceiver` returned by [`crate::new_multicast_connection`].
+    /// `NetlinkUnsolicitedStream` returned by
+    /// [`crate::new_multicast_connection`].
     /// Returns an error when the message is a netlink error or cannot be
     /// parsed as an nl80211 message.
     pub fn parse(
@@ -284,9 +303,9 @@ impl Nl80211Event {
                                             .into(),
                                     )
                                     })?;
-                                Ok(Nl80211Event::ControlPortFrame(
-                                    Ieee80211EapolFrame::parse(&frame),
-                                ))
+                                let frame = Ieee80211EapolFrame::parse(&frame)
+                                    .map_err(Nl80211Error::DecodeFailed)?;
+                                Ok(Nl80211Event::ControlPortFrame(frame))
                             }
                             Nl80211Command::NotifyCqm => Ok(parse_cqm(&nl_msg)),
                             // The driver reports a GTK rekey it performed
@@ -372,7 +391,7 @@ fn parse_disconnect(msg: Nl80211Message) -> Nl80211Event {
         .iter()
         .any(|attr| matches!(attr, Nl80211Attr::DisconnectedByAp));
     Nl80211Event::Disconnect(Nl80211EventDisconnect {
-        reason: attr_reason(&msg).into(),
+        reason: attr_reason(&msg),
         from_ap,
     })
 }
@@ -448,11 +467,7 @@ fn parse_external_auth(msg: Nl80211Message) -> Nl80211Event {
         })
         .collect();
     let mld_address = msg.attributes.iter().find_map(|attr| match attr {
-        Nl80211Attr::Other(nla)
-            if nla.kind() == crate::NL80211_ATTR_MLD_ADDR =>
-        {
-            nla.value().try_into().ok()
-        }
+        Nl80211Attr::MldAddr(address) => Some(*address),
         _ => None,
     });
 
@@ -489,19 +504,19 @@ fn attr_timed_out(msg: &Nl80211Message) -> bool {
 
 fn attr_timeout_reason(msg: &Nl80211Message) -> Option<u32> {
     msg.attributes.iter().find_map(|attr| match attr {
-        Nl80211Attr::TimeoutReason(reason) => Some(*reason),
+        Nl80211Attr::TimeoutReason(reason) => Some(u32::from(*reason)),
         _ => None,
     })
 }
 
-fn attr_reason(msg: &Nl80211Message) -> u16 {
+fn attr_reason(msg: &Nl80211Message) -> Ieee80211ReasonCode {
     msg.attributes
         .iter()
         .find_map(|attr| match attr {
             Nl80211Attr::ReasonCode(code) => Some(*code),
             _ => None,
         })
-        .unwrap_or(0)
+        .unwrap_or(Ieee80211ReasonCode::Other(0))
 }
 
 /// The IEEE 802.11 reason code of a deauth/disassoc event. The kernel
@@ -529,53 +544,35 @@ fn attr_frame(msg: &Nl80211Message) -> Option<Vec<u8>> {
 
 fn attr_wowlan_wakeup(
     msg: &Nl80211Message,
-) -> Option<Vec<Nl80211WowlanWakeup>> {
-    msg.attributes.iter().find_map(|attr| match attr {
+) -> Option<Vec<Nl80211WowlanTrigger>> {
+    let triggers = msg.attributes.iter().find_map(|attr| match attr {
         Nl80211Attr::WowlanTriggers(triggers) => Some(
             triggers
                 .iter()
-                .filter_map(wowlan_wakeup_from_support)
-                .collect(),
+                .filter_map(wowlan_wakeup_trigger)
+                .collect::<Vec<_>>(),
         ),
         _ => None,
-    })
+    })?;
+    if triggers.is_empty() {
+        None
+    } else {
+        Some(triggers)
+    }
 }
 
-/// Convert an armed trigger (as parsed from `NL80211_ATTR_WOWLAN_TRIGGERS`)
-/// into the wake reason it represents. Flag triggers map directly;
-/// set/capability-side payload triggers (`PktPattern`, `NetDetect`,
-/// `TcpConnection`) have no wake-report equivalent and are skipped.
-fn wowlan_wakeup_from_support(
-    trigger: &Nl80211WowlanTriggersSupport,
-) -> Option<Nl80211WowlanWakeup> {
+/// Convert a trigger (as parsed from `NL80211_ATTR_WOWLAN_TRIGGERS`) into
+/// the wake reason it represents. Configuration-only triggers (`PktPattern`,
+/// `NetDetect`, `TcpConnection`) have no wake-report equivalent and are
+/// skipped.
+fn wowlan_wakeup_trigger(
+    trigger: &Nl80211WowlanTrigger,
+) -> Option<Nl80211WowlanTrigger> {
     match trigger {
-        Nl80211WowlanTriggersSupport::Any => Some(Nl80211WowlanWakeup::Any),
-        Nl80211WowlanTriggersSupport::Disconnect => {
-            Some(Nl80211WowlanWakeup::Disconnect)
-        }
-        Nl80211WowlanTriggersSupport::MagicPkt => {
-            Some(Nl80211WowlanWakeup::MagicPkt)
-        }
-        Nl80211WowlanTriggersSupport::GtkRekeyFailure => {
-            Some(Nl80211WowlanWakeup::GtkRekeyFailure)
-        }
-        Nl80211WowlanTriggersSupport::EapIdentRequest => {
-            Some(Nl80211WowlanWakeup::EapIdentRequest)
-        }
-        Nl80211WowlanTriggersSupport::FourWayHandshake => {
-            Some(Nl80211WowlanWakeup::FourWayHandshake)
-        }
-        Nl80211WowlanTriggersSupport::RfkillRelease => {
-            Some(Nl80211WowlanWakeup::RfkillRelease)
-        }
-        Nl80211WowlanTriggersSupport::Other(nla) => {
-            Some(Nl80211WowlanWakeup::Other(nla.clone()))
-        }
-        Nl80211WowlanTriggersSupport::PktPattern(_)
-        | Nl80211WowlanTriggersSupport::GtkRekeySupported
-        | Nl80211WowlanTriggersSupport::NetDetect(_)
-        | Nl80211WowlanTriggersSupport::TcpConnection(_) => None,
-        _ => None,
+        Nl80211WowlanTrigger::PktPattern(_)
+        | Nl80211WowlanTrigger::NetDetect(_)
+        | Nl80211WowlanTrigger::TcpConnection(_) => None,
+        trigger => Some(trigger.clone()),
     }
 }
 
@@ -708,12 +705,15 @@ fn parse_associate(msg: &Nl80211Message) -> Nl80211Event {
     if timed_out {
         status = Ieee80211StatusCode::UnspecifiedFailure;
     }
-    // The parsed frame body keeps AID(2) + IEs as `remains`; the event's
-    // IEs start after the AID.
+    // The parsed frame keeps the elements after the fixed fields; emit
+    // them back to raw octets for the event.
     let ies = attr_ie(msg).or_else(|| {
-        assoc_frame
-            .as_ref()
-            .map(|frame| frame.remains().get(2..).unwrap_or_default().to_vec())
+        let frame = assoc_frame.as_ref()?;
+        let mut buf = Vec::new();
+        for element in &frame.elements {
+            element.emit(&mut buf).ok()?;
+        }
+        Some(buf)
     });
 
     Nl80211Event::Associated(Nl80211EventAssociated {

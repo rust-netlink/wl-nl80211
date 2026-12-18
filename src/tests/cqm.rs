@@ -105,10 +105,7 @@ fn parse_event(raw: &[u8]) -> Result<Nl80211Event, crate::Nl80211Error> {
 }
 
 fn emit_attributes(attributes: Vec<Nl80211Attr>) -> Vec<u8> {
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::SetCqm,
-        attributes,
-    };
+    let msg = Nl80211Message::new(Nl80211Command::SetCqm, attributes);
     let mut buf = Vec::new();
     msg.emit(&mut buf).unwrap();
     buf

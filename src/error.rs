@@ -61,6 +61,9 @@ impl From<GenetlinkError> for Nl80211Error {
             GenetlinkError::ProtocolError(NetlinkProtoError::SocketIo(err)) => {
                 Self::IoError(err)
             }
+            GenetlinkError::ProtocolError(NetlinkProtoError::Decode(err)) => {
+                Self::DecodeFailed(err)
+            }
             GenetlinkError::ProtocolError(NetlinkProtoError::Encode(err)) => {
                 Self::EncodeFailed(err)
             }
@@ -83,7 +86,7 @@ impl From<EncodeError> for Nl80211Error {
 
 impl Nl80211Error {
     pub(crate) fn from_netlink_error(mut err: ErrorMessage) -> Self {
-        err.header.clear();
+        err.original_request.clear();
         Self::NetlinkError(err)
     }
 
@@ -107,7 +110,7 @@ fn redact_message(msg: &mut NetlinkMessage<GenlMessage<Nl80211Message>>) {
         NetlinkPayload::InnerMessage(genl_msg) => {
             redact_attributes(&mut genl_msg.payload.attributes);
         }
-        NetlinkPayload::Error(err) => err.header.clear(),
+        NetlinkPayload::Error(err) => err.original_request.clear(),
         NetlinkPayload::Overrun(bytes) => bytes.clear(),
         _ => (),
     }
@@ -119,7 +122,7 @@ fn redact_raw_message(msg: &mut NetlinkMessage<RawGenlMessage>) {
             // Raw bytes cannot be redacted reliably.
             raw_genl_msg.payload.clear();
         }
-        NetlinkPayload::Error(err) => err.header.clear(),
+        NetlinkPayload::Error(err) => err.original_request.clear(),
         NetlinkPayload::Overrun(bytes) => bytes.clear(),
         _ => (),
     }
@@ -132,8 +135,8 @@ fn redact_attributes(attrs: &mut Vec<Nl80211Attr>) {
             Nl80211Attr::AuthData(data)
             | Nl80211Attr::Frame(data)
             | Nl80211Attr::Pmk(data)
-            | Nl80211Attr::Pmkid(data)
             | Nl80211Attr::VendorData(data) => data.fill(0),
+            Nl80211Attr::Pmkid(pmkid) => pmkid.0.fill(0),
             Nl80211Attr::Key(subattrs) => redact_key_attributes(subattrs),
             Nl80211Attr::RekeyData(subattrs) => {
                 redact_rekey_data(subattrs);
@@ -178,8 +181,8 @@ mod tests {
 
     use super::Nl80211Error;
     use crate::{
-        Nl80211Attr, Nl80211Command, Nl80211KeyAttr, Nl80211Message,
-        Nl80211RekeyData,
+        Ieee80211Pmkid, Nl80211Attr, Nl80211Command, Nl80211KeyAttr,
+        Nl80211Message, Nl80211RekeyData,
     };
 
     #[test]
@@ -222,9 +225,9 @@ mod tests {
 
     #[test]
     fn unexpected_message_redacts_secrets() {
-        let msg = Nl80211Message {
-            cmd: Nl80211Command::NewKey,
-            attributes: vec![
+        let msg = Nl80211Message::new(
+            Nl80211Command::NewKey,
+            vec![
                 Nl80211Attr::Key(vec![
                     Nl80211KeyAttr::Data(vec![0x11; 16]),
                     Nl80211KeyAttr::Seq(vec![0x22; 6]),
@@ -237,9 +240,9 @@ mod tests {
                 Nl80211Attr::Frame(vec![0x66; 32]),
                 Nl80211Attr::VendorData(vec![0x77; 16]),
                 Nl80211Attr::Pmk(vec![0x88; 32]),
-                Nl80211Attr::Pmkid(vec![0x99; 16]),
+                Nl80211Attr::Pmkid(Ieee80211Pmkid([0x99; 16])),
             ],
-        };
+        );
         let err = Nl80211Error::unexpected_message(NetlinkMessage::from(
             GenlMessage::from_payload(msg),
         ));
@@ -281,9 +284,11 @@ mod tests {
                 Nl80211Attr::AuthData(data)
                 | Nl80211Attr::Frame(data)
                 | Nl80211Attr::VendorData(data)
-                | Nl80211Attr::Pmk(data)
-                | Nl80211Attr::Pmkid(data) => {
+                | Nl80211Attr::Pmk(data) => {
                     assert!(data.iter().all(|byte| *byte == 0));
+                }
+                Nl80211Attr::Pmkid(pmkid) => {
+                    assert!(pmkid.0.iter().all(|byte| *byte == 0));
                 }
                 other => panic!("unexpected attribute {other:?}"),
             }
@@ -293,7 +298,7 @@ mod tests {
     #[test]
     fn netlink_error_drops_echoed_request() {
         let mut error = ErrorMessage::default();
-        error.header = vec![0xaa; 32];
+        error.original_request = vec![0xaa; 32];
 
         let Nl80211Error::NetlinkError(error) =
             Nl80211Error::from_netlink_error(error)
@@ -301,7 +306,7 @@ mod tests {
             panic!("unexpected error variant")
         };
 
-        assert!(error.header.is_empty());
+        assert!(error.original_request.is_empty());
     }
 
     #[test]

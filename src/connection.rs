@@ -3,23 +3,22 @@
 use std::collections::HashMap;
 use std::io;
 
-use futures_channel::mpsc::UnboundedReceiver;
 use genetlink::RawGenlMessage;
 use netlink_packet_core::{
     Emitable, NLM_F_REQUEST, NetlinkMessage, NetlinkPayload,
 };
 use netlink_packet_generic::{
-    GenlCtrlAttr, GenlCtrlCmd, GenlCtrlMcastGroup, GenlCtrlMessage, GenlMessage,
+    GenlCtrlAttr, GenlCtrlCmd, GenlCtrlMcastGroupAttr, GenlCtrlMessage,
+    GenlMessage,
 };
-use netlink_proto::Connection;
+use netlink_proto::{Connection, NetlinkUnsolicitedStream};
 use netlink_sys::{AsyncSocket, Socket, SocketAddr};
 
 use crate::{Nl80211Error, Nl80211Handle};
 
 const NL80211_FAMILY_NAME: &str = "nl80211";
 // `NETLINK_GENERIC` from Linux uapi `linux/netlink.h`.
-const NETLINK_GENERIC: isize = 16;
-const GENL_ID_CTRL: u16 = 0x10;
+const NETLINK_GENERIC: i32 = 16;
 
 /// Multicast groups of the nl80211 family.
 ///
@@ -66,7 +65,7 @@ pub fn new_connection() -> Result<
     (
         Connection<RawGenlMessage>,
         Nl80211Handle,
-        UnboundedReceiver<(NetlinkMessage<RawGenlMessage>, SocketAddr)>,
+        NetlinkUnsolicitedStream<RawGenlMessage>,
     ),
     Nl80211Error,
 > {
@@ -88,7 +87,7 @@ pub fn new_multicast_connection(
     (
         Connection<RawGenlMessage>,
         Nl80211Handle,
-        UnboundedReceiver<(NetlinkMessage<RawGenlMessage>, SocketAddr)>,
+        NetlinkUnsolicitedStream<RawGenlMessage>,
     ),
     Nl80211Error,
 > {
@@ -100,7 +99,7 @@ pub fn new_connection_with_socket<S>() -> Result<
     (
         Connection<RawGenlMessage, S>,
         Nl80211Handle,
-        UnboundedReceiver<(NetlinkMessage<RawGenlMessage>, SocketAddr)>,
+        NetlinkUnsolicitedStream<RawGenlMessage>,
     ),
     Nl80211Error,
 >
@@ -120,15 +119,15 @@ pub fn new_multicast_connection_with_socket<S>(
     (
         Connection<RawGenlMessage, S>,
         Nl80211Handle,
-        UnboundedReceiver<(NetlinkMessage<RawGenlMessage>, SocketAddr)>,
+        NetlinkUnsolicitedStream<RawGenlMessage>,
     ),
     Nl80211Error,
 >
 where
     S: AsyncSocket,
 {
-    let (conn, handle, messages): (Connection<RawGenlMessage, S>, _, _) =
-        genetlink::new_connection_with_socket()?;
+    let (conn, handle, messages) =
+        genetlink::new_connection_with_socket::<S>()?;
     let group_ids = query_multicast_group_ids()?;
 
     // Bind the socket so it gets a nonzero portid: netlink_proto leaves the
@@ -171,11 +170,8 @@ fn query_multicast_group_ids() -> io::Result<HashMap<String, u32>> {
         GenlCtrlCmd::GetFamily,
         vec![GenlCtrlAttr::FamilyName(NL80211_FAMILY_NAME.to_string())],
     );
-    let mut genl_msg: GenlMessage<GenlCtrlMessage> =
+    let genl_msg: GenlMessage<GenlCtrlMessage> =
         GenlMessage::from_payload(genl_ctrl);
-    genl_msg.finalize();
-    // The control family has a static family id (0x10).
-    genl_msg.set_resolved_family_id(GENL_ID_CTRL);
     let mut nl_msg = NetlinkMessage::from(genl_msg);
     nl_msg.header.flags = NLM_F_REQUEST;
 
@@ -191,16 +187,15 @@ fn query_multicast_group_ids() -> io::Result<HashMap<String, u32>> {
 
     let mut groups = HashMap::new();
     if let NetlinkPayload::InnerMessage(genlmsg) = rx_packet.payload {
-        for nla in &genlmsg.payload.nlas {
-            if let GenlCtrlAttr::McastGroups(mcast_groups) = nla {
+        for attr in &genlmsg.payload.attrs {
+            if let GenlCtrlAttr::McastGroups(mcast_groups) = attr {
                 for grp in mcast_groups {
                     let mut name = String::new();
                     let mut id = 0;
                     for attr in &grp.attrs {
                         match attr {
-                            GenlCtrlMcastGroup::Name(n) => name = n.clone(),
-                            GenlCtrlMcastGroup::Id(gid) => id = *gid,
-                            GenlCtrlMcastGroup::Unknown(_) => (),
+                            GenlCtrlMcastGroupAttr::Name(n) => name = n.clone(),
+                            GenlCtrlMcastGroupAttr::Id(gid) => id = *gid,
                             _ => (),
                         }
                     }

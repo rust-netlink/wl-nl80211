@@ -15,7 +15,8 @@
 
 use genetlink::RawGenlMessage;
 use netlink_packet_core::{
-    DefaultNla, ErrorMessage, NetlinkHeader, NetlinkMessage, NetlinkPayload,
+    DefaultNla, Emitable, ErrorMessage, NetlinkHeader, NetlinkMessage,
+    NetlinkPayload, Parseable,
 };
 use netlink_packet_generic::GenlMessage;
 
@@ -27,7 +28,7 @@ use crate::{
     Nl80211EventRegChange, Nl80211EventRekeyOffload,
     Nl80211EventStationDeleted, Nl80211EventWiphyRegChange,
     Nl80211ExternalAuthAction, Nl80211Message, Nl80211RadarEvent,
-    Nl80211RekeyData, Nl80211Ssid, Nl80211WowlanWakeup,
+    Nl80211RekeyData, Nl80211Ssid, Nl80211TimeoutReason, Nl80211WowlanTrigger,
 };
 
 // Ieee80211StatusCode: known IEEE 802.11 status codes map to named variants,
@@ -152,10 +153,12 @@ fn test_parse_auth_frame_open() {
 
     let open = crate::Ieee80211AuthFrameOpenSystem::parse(&raw)
         .expect("parse typed open auth frame");
-    assert_eq!([0x02, 0x00, 0x00, 0x00, 0x00, 0x00], open.da);
-    assert_eq!([0x02, 0x00, 0x00, 0x00, 0x01, 0x00], open.sa);
-    assert_eq!([0x02, 0x00, 0x00, 0x00, 0x01, 0x00], open.bssid);
-    assert_eq!(open.to_bytes(), raw);
+    assert_eq!([0x02, 0x00, 0x00, 0x00, 0x00, 0x00], open.header.da);
+    assert_eq!([0x02, 0x00, 0x00, 0x00, 0x01, 0x00], open.header.sa);
+    assert_eq!([0x02, 0x00, 0x00, 0x00, 0x01, 0x00], open.header.bssid);
+    let mut emitted = Vec::new();
+    open.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, raw);
 }
 
 // Ieee80211ReasonCode: conversion, Display / FromStr round-trip.
@@ -232,12 +235,13 @@ fn test_captured_authenticate_event() {
             else {
                 panic!("expected SAE auth frame");
             };
-            let frame = frame.to_bytes();
-            assert_eq!(128, frame.len());
+            let mut emitted = Vec::new();
+            frame.emit(&mut emitted).unwrap();
+            assert_eq!(128, emitted.len());
             // 802.11 auth frame: management subtype auth, SAE alg (3),
             // transaction 1.
-            assert_eq!(&frame[0..2], &[0xb0, 0x00]);
-            assert_eq!(&frame[24..28], &[0x03, 0x00, 0x01, 0x00]);
+            assert_eq!(&emitted[0..2], &[0xb0, 0x00]);
+            assert_eq!(&emitted[24..28], &[0x03, 0x00, 0x01, 0x00]);
         }
         other => panic!("unexpected event: {other:?}"),
     }
@@ -317,9 +321,14 @@ fn test_parse_assoc_resp_frame() {
         frame.capability
     );
     assert_eq!(Ieee80211StatusCode::UnspecifiedFailure, frame.status_code);
-    // remains = AID(2) followed by the response IEs.
-    assert_eq!(28, frame.remains().len());
-    assert_eq!(&frame.remains()[2..5], &[0x01, 0x08, 0x82]);
+    // The response elements are parsed after the fixed fields.
+    assert_eq!(3, frame.elements.len());
+    let mut ies = Vec::new();
+    for element in &frame.elements {
+        element.emit(&mut ies).unwrap();
+    }
+    assert_eq!(26, ies.len());
+    assert_eq!(&ies[0..3], &[0x01, 0x08, 0x82]);
 }
 
 // NL80211_CMD_ASSOCIATE event carrying a rejected (Re)Association Response:
@@ -389,16 +398,16 @@ fn test_captured_connect_result_event() {
 fn test_synthetic_connect_result_timeout_with_ies() {
     let req_ie = vec![0x00, 0x03, b'T', b'E', b'S', 0x30, 0x02, 0x01, 0x00];
     let resp_ie = vec![0x01, 0x02, 0x82, 0x84];
-    let message = Nl80211Message {
-        cmd: Nl80211Command::Connect,
-        attributes: vec![
+    let message = Nl80211Message::new(
+        Nl80211Command::Connect,
+        vec![
             Nl80211Attr::StatusCode(Ieee80211StatusCode::UnspecifiedFailure),
             Nl80211Attr::TimedOut,
-            Nl80211Attr::TimeoutReason(3),
+            Nl80211Attr::TimeoutReason(Nl80211TimeoutReason::Assoc),
             Nl80211Attr::ReqIe(req_ie.clone()),
             Nl80211Attr::RespIe(resp_ie.clone()),
         ],
-    };
+    );
 
     match Nl80211Event::parse(wrap_event(message)).expect("parse event") {
         Nl80211Event::ConnectResult(event) => {
@@ -432,15 +441,15 @@ fn test_captured_disconnect_event() {
 
 #[test]
 fn test_captured_disconnect_by_ap_event() {
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::Disconnect,
-        attributes: vec![
+    let msg = Nl80211Message::new(
+        Nl80211Command::Disconnect,
+        vec![
             Nl80211Attr::Wiphy(0),
             Nl80211Attr::IfIndex(467),
-            Nl80211Attr::ReasonCode(2),
+            Nl80211Attr::ReasonCode(Ieee80211ReasonCode::PrevAuthNotValid),
             Nl80211Attr::DisconnectedByAp,
         ],
-    };
+    );
     assert_eq!(
         Nl80211Event::Disconnect(Nl80211EventDisconnect {
             reason: Ieee80211ReasonCode::PrevAuthNotValid,
@@ -452,14 +461,14 @@ fn test_captured_disconnect_by_ap_event() {
 
 #[test]
 fn test_captured_radar_detect_event() {
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::RadarDetect,
-        attributes: vec![
+    let msg = Nl80211Message::new(
+        Nl80211Command::RadarDetect,
+        vec![
             Nl80211Attr::Wiphy(3),
             Nl80211Attr::WiphyFreq(5260),
             Nl80211Attr::RadarEvent(Nl80211RadarEvent::Detected),
         ],
-    };
+    );
     assert_eq!(
         Nl80211Event::RadarDetect(Nl80211EventRadarDetect {
             wiphy: Some(3),
@@ -472,10 +481,10 @@ fn test_captured_radar_detect_event() {
 
 #[test]
 fn test_captured_reg_change_event() {
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::RegChange,
-        attributes: vec![Nl80211Attr::RegAlpha2(*b"CN")],
-    };
+    let msg = Nl80211Message::new(
+        Nl80211Command::RegChange,
+        vec![Nl80211Attr::RegAlpha2(*b"CN")],
+    );
     assert_eq!(
         Nl80211Event::RegChange(Nl80211EventRegChange {
             alpha2: Some(*b"CN"),
@@ -486,10 +495,10 @@ fn test_captured_reg_change_event() {
 
 #[test]
 fn test_captured_wiphy_reg_change_event() {
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::WiphyRegChange,
-        attributes: vec![Nl80211Attr::Wiphy(3), Nl80211Attr::RegAlpha2(*b"US")],
-    };
+    let msg = Nl80211Message::new(
+        Nl80211Command::WiphyRegChange,
+        vec![Nl80211Attr::Wiphy(3), Nl80211Attr::RegAlpha2(*b"US")],
+    );
     assert_eq!(
         Nl80211Event::WiphyRegChange(Nl80211EventWiphyRegChange {
             wiphy: 3,
@@ -502,10 +511,10 @@ fn test_captured_wiphy_reg_change_event() {
 #[test]
 fn test_captured_station_deleted_event() {
     let mac = [0x02, 0x00, 0x00, 0x00, 0x01, 0x00];
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::DelStation,
-        attributes: vec![Nl80211Attr::IfIndex(7), Nl80211Attr::Mac(mac)],
-    };
+    let msg = Nl80211Message::new(
+        Nl80211Command::DelStation,
+        vec![Nl80211Attr::IfIndex(7), Nl80211Attr::Mac(mac)],
+    );
     assert_eq!(
         Nl80211Event::StationDeleted(Nl80211EventStationDeleted {
             if_index: Some(7),
@@ -587,7 +596,7 @@ fn test_set_wowlan_wakeup_event() {
         0x08, 0x00, 0x75, 0x00, 0x04, 0x00, 0x06, 0x00,
     ];
     assert_eq!(
-        Nl80211Event::WowlanWakeup(vec![Nl80211WowlanWakeup::GtkRekeyFailure]),
+        Nl80211Event::WowlanWakeup(vec![Nl80211WowlanTrigger::GtkRekeyFailure]),
         parse_event(&raw).expect("parse event")
     );
 }
@@ -604,16 +613,15 @@ fn test_set_wowlan_wakeup_multi_reason_event() {
     ];
     assert_eq!(
         Nl80211Event::WowlanWakeup(vec![
-            Nl80211WowlanWakeup::Disconnect,
-            Nl80211WowlanWakeup::GtkRekeyFailure,
+            Nl80211WowlanTrigger::Disconnect,
+            Nl80211WowlanTrigger::GtkRekeyFailure,
         ]),
         parse_event(&raw).expect("parse event")
     );
 }
 
-// A wake notification whose reason the trigger enum cannot model (the
-// kernel sends a u32 pattern index for PKT_PATTERN) still delivers the
-// event with the reason as `Other` instead of dropping the message.
+// A wake notification whose reason is a packet pattern index (the kernel
+// sends a u32 pattern index for PKT_PATTERN) delivers the typed variant.
 #[test]
 fn test_set_wowlan_wakeup_pattern_reason_event() {
     let raw = vec![
@@ -624,8 +632,7 @@ fn test_set_wowlan_wakeup_pattern_reason_event() {
     ];
     match parse_event(&raw).expect("parse event") {
         Nl80211Event::WowlanWakeup(reasons) => {
-            assert_eq!(1, reasons.len());
-            assert!(matches!(reasons[0], Nl80211WowlanWakeup::Other(_)));
+            assert_eq!(vec![Nl80211WowlanTrigger::PktPatternIndex(1)], reasons);
         }
         other => panic!("unexpected event: {other:?}"),
     }
@@ -674,12 +681,19 @@ fn test_captured_frame_event() {
     ];
     match parse_event(&raw).expect("parse event") {
         Nl80211Event::Frame(Ieee80211Frame::Other(frame)) => {
-            let raw = &frame.raw;
-            assert_eq!(125, raw.len());
             // Probe request: management subtype 4, broadcast DA.
-            assert_eq!(&raw[0..2], &[0x40, 0x00]);
-            // First IE (supported rates) follows the 26-byte frame header.
-            assert_eq!(&raw[26..28], &[0x01, 0x08]);
+            assert_eq!(
+                crate::Ieee80211FrameTypeMgmt::ProbeReq,
+                frame.header.subtype
+            );
+            assert_eq!([0xff; 6], frame.header.da);
+            assert_eq!(101, frame.body().len());
+            // Empty SSID(0,0) followed by supported rates(1,8).
+            assert_eq!(&frame.body()[0..4], &[0x00, 0x00, 0x01, 0x08]);
+            let mut emitted = Vec::new();
+            frame.emit(&mut emitted).unwrap();
+            assert_eq!(125, emitted.len());
+            assert_eq!(&emitted[26..28], &[0x01, 0x08]);
         }
         other => panic!("unexpected event: {other:?}"),
     }
@@ -708,9 +722,12 @@ fn test_captured_control_port_frame_event() {
     ];
     match parse_event(&raw).expect("parse event") {
         Nl80211Event::ControlPortFrame(Ieee80211EapolFrame::Key(frame)) => {
-            assert_eq!(99, frame.raw.len());
+            assert_eq!(2, frame.protocol_version);
+            let mut emitted = Vec::new();
+            frame.emit(&mut emitted).unwrap();
+            assert_eq!(99, emitted.len());
             // EAPOL version 2, type 3 (EAPOL-Key).
-            assert_eq!(&frame.raw[0..2], &[0x02, 0x03]);
+            assert_eq!(&emitted[0..2], &[0x02, 0x03]);
         }
         other => panic!("unexpected event: {other:?}"),
     }
@@ -845,16 +862,17 @@ fn test_synthetic_external_auth_event_retains_typed_and_raw_data() {
         Nl80211ExternalAuthAction::Start,
         Nl80211ExternalAuthAction::Abort,
     ] {
-        let message = Nl80211Message {
-            cmd: Nl80211Command::ExternalAuth,
-            attributes: vec![
+        let message = Nl80211Message::new(
+            Nl80211Command::ExternalAuth,
+            vec![
                 Nl80211Attr::ExternalAuthAction(action),
                 Nl80211Attr::Ssid(ssid.clone()),
                 Nl80211Attr::Bssid(bssid),
                 Nl80211Attr::AkmSuites(vec![Ieee80211AkmSuite::Sae]),
-                Nl80211Attr::Other(DefaultNla::new(314, mld_address.to_vec())),
+                Nl80211Attr::MldAddr(mld_address),
+                Nl80211Attr::Other(DefaultNla::new(9999, vec![0xaa])),
             ],
-        };
+        );
 
         match Nl80211Event::parse(wrap_event(message.clone()))
             .expect("parse event")
@@ -878,13 +896,13 @@ fn test_synthetic_external_auth_event_retains_typed_and_raw_data() {
 // parser must normalize that one historical encoding.
 #[test]
 fn test_external_auth_event_normalizes_big_endian_sae_akm() {
-    let message = Nl80211Message {
-        cmd: Nl80211Command::ExternalAuth,
-        attributes: vec![
+    let message = Nl80211Message::new(
+        Nl80211Command::ExternalAuth,
+        vec![
             Nl80211Attr::ExternalAuthAction(Nl80211ExternalAuthAction::Start),
             Nl80211Attr::AkmSuites(vec![Ieee80211AkmSuite::Other(0x08ac_0f00)]),
         ],
-    };
+    );
 
     match Nl80211Event::parse(wrap_event(message)).expect("parse event") {
         Nl80211Event::ExternalAuth(event) => {
@@ -897,8 +915,9 @@ fn test_external_auth_event_normalizes_big_endian_sae_akm() {
 /// Wrap an `Nl80211Message` the way the kernel sends it: a genl header
 /// carrying the command in front of the attribute list.
 fn wrap_event(msg: Nl80211Message) -> NetlinkMessage<RawGenlMessage> {
-    let raw =
-        RawGenlMessage::from_genlmsg(GenlMessage::from_payload(msg)).unwrap();
+    let mut genl_msg = GenlMessage::from_payload(msg);
+    genl_msg.set_resolved_family_id(0x32);
+    let raw = RawGenlMessage::from_genlmsg(genl_msg).unwrap();
     NetlinkMessage::new(
         NetlinkHeader::default(),
         NetlinkPayload::InnerMessage(raw),
@@ -914,16 +933,16 @@ fn wrap_event(msg: Nl80211Message) -> NetlinkMessage<RawGenlMessage> {
 fn test_rekey_offload_event() {
     let bssid = [0x02, 0x00, 0x00, 0x00, 0x01, 0x00];
     let replay_ctr = [1, 2, 3, 4, 5, 6, 7, 8];
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::SetRekeyOffload,
-        attributes: vec![
+    let msg = Nl80211Message::new(
+        Nl80211Command::SetRekeyOffload,
+        vec![
             Nl80211Attr::IfIndex(7),
             Nl80211Attr::Mac(bssid),
             Nl80211Attr::RekeyData(vec![Nl80211RekeyData::ReplayCtr(
                 replay_ctr.to_vec(),
             )]),
         ],
-    };
+    );
 
     assert_eq!(
         Nl80211Event::RekeyOffload(Nl80211EventRekeyOffload {
@@ -938,28 +957,28 @@ fn test_rekey_offload_event() {
 // no rekey information to sync: the event stays unmodelled.
 #[test]
 fn test_rekey_offload_without_replay_counter() {
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::SetRekeyOffload,
-        attributes: vec![
+    let msg = Nl80211Message::new(
+        Nl80211Command::SetRekeyOffload,
+        vec![
             Nl80211Attr::IfIndex(7),
             Nl80211Attr::Mac([0x02, 0x00, 0x00, 0x00, 0x01, 0x00]),
         ],
-    };
+    );
     let expected = msg.clone();
     assert_eq!(
         Nl80211Event::Unknown(expected),
         Nl80211Event::parse(wrap_event(msg)).expect("parse event")
     );
 
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::SetRekeyOffload,
-        attributes: vec![
+    let msg = Nl80211Message::new(
+        Nl80211Command::SetRekeyOffload,
+        vec![
             Nl80211Attr::Mac([0x02, 0x00, 0x00, 0x00, 0x01, 0x00]),
             Nl80211Attr::RekeyData(vec![Nl80211RekeyData::ReplayCtr(vec![
                 1, 2, 3, 4,
             ])]),
         ],
-    };
+    );
     let expected = msg.clone();
     assert_eq!(
         Nl80211Event::Unknown(expected),
@@ -967,10 +986,10 @@ fn test_rekey_offload_without_replay_counter() {
     );
 
     // No BSSID either.
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::SetRekeyOffload,
-        attributes: vec![Nl80211Attr::IfIndex(7)],
-    };
+    let msg = Nl80211Message::new(
+        Nl80211Command::SetRekeyOffload,
+        vec![Nl80211Attr::IfIndex(7)],
+    );
     let expected = msg.clone();
     assert_eq!(
         Nl80211Event::Unknown(expected),

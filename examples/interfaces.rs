@@ -29,8 +29,8 @@ use futures_util::stream::TryStreamExt;
 use log::{debug, info};
 use std::env;
 use wl_nl80211::{
-    Nl80211Attr, Nl80211Command, Nl80211Handle, Nl80211Interface,
-    Nl80211InterfaceType, Nl80211Message, Nl80211NewInterface, Nl80211Vendor,
+    Nl80211Attr, Nl80211Command, Nl80211Handle, Nl80211Iftype,
+    Nl80211Interface, Nl80211Message, Nl80211NewInterface, Nl80211Vendor,
 };
 
 fn main() -> anyhow::Result<()> {
@@ -59,7 +59,7 @@ fn main() -> anyhow::Result<()> {
             let if_type = args
                 .next()
                 .map(|ift| match ift.as_str() {
-                    "monitor" => Ok(Nl80211InterfaceType::Monitor),
+                    "monitor" => Ok(Nl80211Iftype::Monitor),
                     _ => Err(anyhow!("Unknown interface type")),
                 })
                 .ok_or_else(|| anyhow!("No type specified"))
@@ -116,28 +116,32 @@ async fn new_interface(
     handle: Nl80211Handle,
     wiphy_name: String,
     if_name: String,
-    if_type: Nl80211InterfaceType,
+    if_type: Nl80211Iftype,
 ) -> anyhow::Result<()> {
-    let mut wiphy_attributes = std::pin::pin!(handle
-        .wiphy()
-        .get()
-        .execute()
-        .await
-	        .try_filter_map(|msg| {
+    let mut wiphy_attributes = std::pin::pin!(
+        handle.wiphy().get().execute().await.try_filter_map(|msg| {
             let wn = wiphy_name.clone();
             async move {
-	            match msg.payload {
-	                Nl80211Message {
-	                    cmd: Nl80211Command::NewWiphy,
-	                    attributes,
-	                } if attributes
-	                    .iter()
-	                    .any(|f| matches!(f, wl_nl80211::Nl80211Attr::WiphyName(name) if *name == *wn))
-	                 => Ok(Some(attributes)),
-	                _ => Ok(None),
-	            }
-	        }
-        }));
+                match msg.payload {
+                    Nl80211Message {
+                        cmd: Nl80211Command::NewWiphy,
+                        attributes,
+                        ..
+                    } if attributes.iter().any(|f| {
+                        matches!(
+                            f,
+                            wl_nl80211::Nl80211Attr::WiphyName(name)
+                                if *name == *wn
+                        )
+                    }) =>
+                    {
+                        Ok(Some(attributes))
+                    }
+                    _ => Ok(None),
+                }
+            }
+        })
+    );
 
     let wiphy_id = *wiphy_attributes
         .try_next()
@@ -218,26 +222,35 @@ async fn find_interface_index(
     handle: &Nl80211Handle,
     if_name: &str,
 ) -> anyhow::Result<u32> {
-    let mut if_attributes = std::pin::pin!(handle
-	        .interface()
+    let mut if_attributes = std::pin::pin!(
+        handle
+            .interface()
             // no attributes = all interfaces
-	        .get(vec![])
-	        .execute()
-	        .await
-	        .try_filter_map(|msg| {
+            .get(vec![])
+            .execute()
+            .await
+            .try_filter_map(|msg| {
                 async move {
                     match msg.payload {
                         Nl80211Message {
                             cmd: Nl80211Command::NewInterface,
                             attributes,
-                        } if attributes
-                            .iter()
-                            .any(|f| matches!(f, wl_nl80211::Nl80211Attr::IfName(name) if *name == if_name))
-                         => Ok(Some(attributes)),
+                            ..
+                        } if attributes.iter().any(|f| {
+                            matches!(
+                                f,
+                                wl_nl80211::Nl80211Attr::IfName(name)
+                                    if *name == if_name
+                            )
+                        }) =>
+                        {
+                            Ok(Some(attributes))
+                        }
                         _ => Ok(None),
                     }
-	            }
-        }));
+                }
+            })
+    );
 
     if_attributes
         .try_next()

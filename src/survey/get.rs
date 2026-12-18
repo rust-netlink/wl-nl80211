@@ -31,10 +31,8 @@ impl Nl80211SurveyGetRequest {
             attributes,
         } = self;
 
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::GetSurvey,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::GetSurvey, attributes);
 
         let flags = NLM_F_REQUEST | NLM_F_DUMP;
 

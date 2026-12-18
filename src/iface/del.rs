@@ -34,10 +34,7 @@ impl Nl80211InterfaceDeleteRequest {
 
         nl80211_execute(
             &mut handle,
-            Nl80211Message {
-                cmd: Nl80211Command::DelInterface,
-                attributes,
-            },
+            Nl80211Message::new(Nl80211Command::DelInterface, attributes),
             // without F_ACK, no response msgs are sent
             NLM_F_REQUEST | NLM_F_ACK,
         )

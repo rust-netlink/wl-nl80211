@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 
 use crate::{
-    Nl80211Attr, Nl80211AttrsBuilder, Nl80211Handle,
+    Nl80211Attr, Nl80211AttrsBuilder, Nl80211Handle, Nl80211Iftype,
     Nl80211InterfaceDeleteRequest, Nl80211InterfaceGetRequest,
     Nl80211InterfaceNewRequest, Nl80211InterfaceSetRequest,
-    Nl80211InterfaceType, Nl80211InterfaceVendorRequest,
+    Nl80211InterfaceVendorRequest,
 };
 
 pub struct Nl80211InterfaceHandle(Nl80211Handle);
@@ -22,8 +22,8 @@ impl Nl80211Interface {
 impl Nl80211AttrsBuilder<Nl80211Interface> {
     /// Change the interface type
     /// (equivalent to `iw dev type <type>`)
-    pub fn interface_type(self, r#type: Nl80211InterfaceType) -> Self {
-        self.replace(Nl80211Attr::IfType(r#type))
+    pub fn interface_type(self, r#type: Nl80211Iftype) -> Self {
+        self.replace(Nl80211Attr::Iftype(r#type))
     }
 }
 
@@ -36,12 +36,12 @@ impl Nl80211NewInterface {
     /// [`Nl80211InterfaceHandle::add`]
     pub fn new(
         wiphy_id: u32,
-        if_type: Nl80211InterfaceType,
+        if_type: Nl80211Iftype,
         if_name: String,
     ) -> Nl80211AttrsBuilder<Self> {
         Nl80211AttrsBuilder::<Self>::new()
             .replace(Nl80211Attr::Wiphy(wiphy_id))
-            .replace(Nl80211Attr::IfType(if_type))
+            .replace(Nl80211Attr::Iftype(if_type))
             .replace(Nl80211Attr::IfName(if_name))
     }
 }
@@ -98,7 +98,7 @@ impl Nl80211InterfaceHandle {
     /// the required attributes are:.
     ///
     /// - [`Nl80211Attr::Wiphy`]
-    /// - [`Nl80211Attr::IfType`]
+    /// - [`Nl80211Attr::Iftype`]
     /// - [`Nl80211Attr::IfName`]
     pub fn add(
         &self,

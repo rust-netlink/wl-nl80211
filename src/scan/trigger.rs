@@ -31,10 +31,8 @@ impl Nl80211ScanTriggerRequest {
             attributes,
         } = self;
 
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::TriggerScan,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::TriggerScan, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
         nl80211_execute(&mut handle, nl80211_msg, flags).await

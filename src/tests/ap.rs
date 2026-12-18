@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::EthernetProtocol;
+use netlink_packet_core::{EthernetProtocol, Parseable};
 
 use crate::{
+    Ieee80211CapabilityInfo, Ieee80211ElementHeCap, Ieee80211ElementHtCap,
     NL80211_HIDDEN_SSID_NOT_IN_USE, Nl80211AclPolicy, Nl80211Attr,
-    Nl80211AuthType, Nl80211ChannelWidth, Nl80211Command, Nl80211MacAcl,
-    Nl80211RadarDetect, Nl80211Ssid, Nl80211StartAp, Nl80211StationAdd,
-    Nl80211StationDel, Nl80211StationFlagUpdate, Nl80211StationFlags,
+    Nl80211AuthType, Nl80211ChannelWidth, Nl80211Command, Nl80211HiddenSsid,
+    Nl80211MacAcl, Nl80211RadarDetect, Nl80211Ssid, Nl80211StaFlagUpdate,
+    Nl80211StaFlags, Nl80211StartAp, Nl80211StationAdd, Nl80211StationDel,
     Nl80211StationSet, Nl80211StopAp,
 };
 
@@ -38,8 +39,7 @@ fn test_start_ap_builder() {
     assert!(attrs.contains(&Nl80211Attr::BeaconInterval(100)));
     assert!(attrs.contains(&Nl80211Attr::DtimPeriod(2)));
     assert!(
-        attrs
-            .contains(&Nl80211Attr::HiddenSsid(NL80211_HIDDEN_SSID_NOT_IN_USE))
+        attrs.contains(&Nl80211Attr::HiddenSsid(Nl80211HiddenSsid::NotInUse))
     );
     assert!(
         attrs.contains(&Nl80211Attr::AuthType(Nl80211AuthType::OpenSystem))
@@ -67,19 +67,20 @@ fn test_stop_ap_builder() {
 #[test]
 fn test_new_station_builder() {
     let mac = [0x02, 0x00, 0x00, 0x00, 0x01, 0x00];
-    let update = Nl80211StationFlagUpdate {
-        mask: Nl80211StationFlags::Authenticated
-            | Nl80211StationFlags::Associated,
-        set: Nl80211StationFlags::empty(),
+    let update = Nl80211StaFlagUpdate {
+        mask: Nl80211StaFlags::Authenticated | Nl80211StaFlags::Associated,
+        set: Nl80211StaFlags::empty(),
     };
+    let ht_cap = Ieee80211ElementHtCap::parse(&[0x11; 26]).unwrap();
+    let he_cap = Ieee80211ElementHeCap::parse(&[0x22; 21]).unwrap();
     let attrs = Nl80211StationAdd::new(571, mac)
         .supported_rates(vec![0x02, 0x04, 0x0b, 0x16])
         .capability(0)
         .aid(1)
         .listen_interval(0)
         .flags2(update.clone())
-        .ht_capability(vec![0x11; 26])
-        .he_capability(vec![0x22; 21])
+        .ht_capability(ht_cap)
+        .he_capability(he_cap.clone())
         .build();
     assert_eq!(9, attrs.len());
     assert!(attrs.contains(&Nl80211Attr::Mac(mac)));
@@ -87,12 +88,14 @@ fn test_new_station_builder() {
     assert!(attrs.contains(&Nl80211Attr::StaSupportedRates(vec![
         0x02, 0x04, 0x0b, 0x16
     ])));
-    assert!(attrs.contains(&Nl80211Attr::StaCapability(0)));
+    assert!(attrs.contains(&Nl80211Attr::StaCapability(
+        Ieee80211CapabilityInfo::from_bits_retain(0)
+    )));
     assert!(attrs.contains(&Nl80211Attr::StaAid(1)));
     assert!(attrs.contains(&Nl80211Attr::StaListenInterval(0)));
     assert!(attrs.contains(&Nl80211Attr::StaFlags2(update)));
-    assert!(attrs.contains(&Nl80211Attr::HtCapability(vec![0x11; 26])));
-    assert!(attrs.contains(&Nl80211Attr::HeCapability(vec![0x22; 21])));
+    assert!(attrs.contains(&Nl80211Attr::HtCapability(ht_cap)));
+    assert!(attrs.contains(&Nl80211Attr::HeCapability(he_cap)));
 }
 
 #[test]
@@ -101,10 +104,10 @@ fn test_set_station_builder() {
     let rates = vec![
         0x02, 0x04, 0x0b, 0x16, 0x0c, 0x12, 0x18, 0x24, 0x30, 0x48, 0x60, 0x6c,
     ];
-    let flags = Nl80211StationFlags::ShortPreamble
-        | Nl80211StationFlags::Authenticated
-        | Nl80211StationFlags::Associated;
-    let update = Nl80211StationFlagUpdate {
+    let flags = Nl80211StaFlags::ShortPreamble
+        | Nl80211StaFlags::Authenticated
+        | Nl80211StaFlags::Associated;
+    let update = Nl80211StaFlagUpdate {
         mask: flags,
         set: flags,
     };
@@ -119,7 +122,9 @@ fn test_set_station_builder() {
     assert!(attrs.contains(&Nl80211Attr::Mac(mac)));
     assert!(attrs.contains(&Nl80211Attr::StaAid(1)));
     assert!(attrs.contains(&Nl80211Attr::StaListenInterval(5)));
-    assert!(attrs.contains(&Nl80211Attr::StaCapability(0x0420)));
+    assert!(attrs.contains(&Nl80211Attr::StaCapability(
+        Ieee80211CapabilityInfo::from_bits_retain(0x0420)
+    )));
     assert!(attrs.contains(&Nl80211Attr::StaSupportedRates(rates)));
     assert!(attrs.contains(&Nl80211Attr::StaFlags2(update)));
 }

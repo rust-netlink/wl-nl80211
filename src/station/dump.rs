@@ -30,10 +30,10 @@ impl Nl80211StationDumpRequest {
             if_index,
         } = self;
 
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::GetStation,
-            attributes: vec![Nl80211Attr::IfIndex(if_index)],
-        };
+        let nl80211_msg = Nl80211Message::new(
+            Nl80211Command::GetStation,
+            vec![Nl80211Attr::IfIndex(if_index)],
+        );
 
         nl80211_execute(&mut handle, nl80211_msg, STATION_DUMP_FLAGS).await
     }

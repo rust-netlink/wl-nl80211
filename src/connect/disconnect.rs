@@ -5,13 +5,14 @@ use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
 use netlink_packet_generic::GenlMessage;
 
 use crate::{
-    Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command, Nl80211Error,
-    Nl80211Handle, Nl80211Message, nl80211_execute,
+    Ieee80211ReasonCode, Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command,
+    Nl80211Error, Nl80211Handle, Nl80211Message, nl80211_execute,
 };
 
 /// IEEE 802.11 reason code "Deauthenticated because sending STA is leaving"
 /// (3), the default used when disconnecting.
-const WLAN_REASON_DEAUTH_LEAVING: u16 = 3;
+const WLAN_REASON_DEAUTH_LEAVING: Ieee80211ReasonCode =
+    Ieee80211ReasonCode::DeauthLeaving;
 
 /// Helper to build the attribute list for a `NL80211_CMD_DISCONNECT` request.
 #[derive(Debug)]
@@ -29,8 +30,8 @@ impl Nl80211Disconnect {
 
 impl Nl80211AttrsBuilder<Nl80211Disconnect> {
     /// IEEE 802.11 reason code to report to the AP.
-    pub fn reason_code(self, reason: u16) -> Self {
-        self.replace(Nl80211Attr::ReasonCode(reason))
+    pub fn reason_code(self, reason: impl Into<Ieee80211ReasonCode>) -> Self {
+        self.replace(Nl80211Attr::ReasonCode(reason.into()))
     }
 }
 
@@ -57,10 +58,8 @@ impl Nl80211DisconnectRequest {
             attributes,
         } = self;
 
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::Disconnect,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::Disconnect, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
         nl80211_execute(&mut handle, nl80211_msg, flags).await

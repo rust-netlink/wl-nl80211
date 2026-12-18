@@ -36,10 +36,8 @@ impl Nl80211InterfaceGetRequest {
             flags |= NLM_F_DUMP;
         }
 
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::GetInterface,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::GetInterface, attributes);
 
         nl80211_execute(&mut handle, nl80211_msg, flags).await
     }

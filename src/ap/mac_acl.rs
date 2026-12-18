@@ -56,10 +56,7 @@ impl Nl80211MacAclRequest {
         } = self;
         nl80211_execute(
             &mut handle,
-            Nl80211Message {
-                cmd: Nl80211Command::SetMacAcl,
-                attributes,
-            },
+            Nl80211Message::new(Nl80211Command::SetMacAcl, attributes),
             NLM_F_REQUEST | NLM_F_ACK,
         )
         .await

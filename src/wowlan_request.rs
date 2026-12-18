@@ -6,7 +6,7 @@ use netlink_packet_generic::GenlMessage;
 
 use crate::{
     Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Handle, Nl80211Message,
-    Nl80211WowlanTriggersSupport, nl80211_execute,
+    Nl80211WowlanTrigger, nl80211_execute,
 };
 
 /// Helper to build the attribute list for a `NL80211_CMD_SET_WOWLAN`
@@ -33,17 +33,14 @@ impl Nl80211Wowlan {
 #[derive(Debug)]
 pub struct Nl80211WowlanRequestBuilder {
     if_index: u32,
-    triggers: Vec<Nl80211WowlanTriggersSupport>,
+    triggers: Vec<Nl80211WowlanTrigger>,
 }
 
 impl Nl80211WowlanRequestBuilder {
     /// The WoWLAN triggers to arm, e.g.
-    /// `[Nl80211WowlanTriggersSupport::Disconnect,
-    /// Nl80211WowlanTriggersSupport::GtkRekeyFailure]`.
-    pub fn triggers(
-        mut self,
-        triggers: Vec<Nl80211WowlanTriggersSupport>,
-    ) -> Self {
+    /// `[Nl80211WowlanTrigger::Disconnect,
+    /// Nl80211WowlanTrigger::GtkRekeyFailure]`.
+    pub fn triggers(mut self, triggers: Vec<Nl80211WowlanTrigger>) -> Self {
         self.triggers = triggers;
         self
     }
@@ -83,10 +80,8 @@ impl Nl80211WowlanRequest {
             mut handle,
             attributes,
         } = self;
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::SetWowlan,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::SetWowlan, attributes);
         nl80211_execute(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }

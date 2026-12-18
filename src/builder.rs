@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::marker::PhantomData;
 
-use netlink_packet_core::Nla;
+use netlink_packet_core::{NLA_TYPE_MASK, Nla};
 
 use crate::{Nl80211Attr, Nl80211Ssid};
 
@@ -28,22 +28,26 @@ impl<T> Nl80211AttrsBuilder<T> {
     }
 
     /// Add Nl80211Attr by removing other Nl80211Attr holding the same
-    /// Nl80211Attr.kind()
+    /// attribute kind.
     pub fn replace(self, attr: Nl80211Attr) -> Self {
         let mut ret = self;
-        ret.attribute_map.insert(attr.kind(), vec![attr]);
+        ret.attribute_map.insert(attr.kind_bare(), vec![attr]);
         ret
     }
 
     pub fn append(self, attr: Nl80211Attr) -> Self {
         let mut ret = self;
-        ret.attribute_map.entry(attr.kind()).or_default().push(attr);
+        ret.attribute_map
+            .entry(attr.kind_bare())
+            .or_default()
+            .push(attr);
         ret
     }
 
     pub fn remove(self, kind: u16) -> Self {
         let mut ret = self;
-        ret.attribute_map.remove(&kind);
+        // Accept both bare and flag-bearing attribute kinds.
+        ret.attribute_map.remove(&(kind & NLA_TYPE_MASK));
         ret
     }
 
@@ -54,7 +58,7 @@ impl<T> Nl80211AttrsBuilder<T> {
             ret.append(&mut v)
         }
 
-        ret.sort_unstable_by_key(|a| a.kind());
+        ret.sort_unstable_by_key(|a| a.kind_bare());
         ret
     }
 

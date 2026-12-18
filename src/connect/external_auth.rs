@@ -5,8 +5,9 @@ use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
 use netlink_packet_generic::GenlMessage;
 
 use crate::{
-    Ieee80211StatusCode, Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command,
-    Nl80211Error, Nl80211Handle, Nl80211Message, nl80211_execute,
+    Ieee80211Pmkid, Ieee80211StatusCode, Nl80211Attr, Nl80211AttrsBuilder,
+    Nl80211Command, Nl80211Error, Nl80211Handle, Nl80211Message,
+    nl80211_execute,
 };
 
 /// Helper to build the attribute list for a `NL80211_CMD_EXTERNAL_AUTH`
@@ -35,7 +36,7 @@ impl Nl80211AttrsBuilder<Nl80211ExternalAuth> {
 
     /// Optional PMKID to cache the resulting PMKSA after a successful
     /// externally performed authentication.
-    pub fn pmkid(self, pmkid: Vec<u8>) -> Self {
+    pub fn pmkid(self, pmkid: Ieee80211Pmkid) -> Self {
         self.replace(Nl80211Attr::Pmkid(pmkid))
     }
 
@@ -68,10 +69,8 @@ impl Nl80211ExternalAuthRequest {
             attributes,
         } = self;
 
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::ExternalAuth,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::ExternalAuth, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
         nl80211_execute(&mut handle, nl80211_msg, flags).await

@@ -236,10 +236,8 @@ impl Nl80211KeyRequest {
             mut handle,
             attributes,
         } = self;
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::NewKey,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::NewKey, attributes);
         nl80211_execute(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }
