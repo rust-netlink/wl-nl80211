@@ -155,15 +155,11 @@ async fn new_interface(
         .ok_or_else(|| anyhow!("Could not find wiphy <{wiphy_name}>"))?;
 
     debug!("Using wiphy id {wiphy_id}");
-    let mut if_handle = handle
+    handle
         .interface()
         .add(Nl80211NewInterface::new(wiphy_id, if_type, if_name).build())
         .execute()
-        .await;
-
-    while let Some(msg) = if_handle.try_next().await? {
-        info!("Response: {msg:?}")
-    }
+        .await?;
 
     Ok(())
 }
@@ -175,15 +171,11 @@ async fn del_interface(
     let if_index = find_interface_index(&handle, &if_name).await?;
     debug!("Using interface index {if_index}");
 
-    let mut if_handle = handle
+    handle
         .interface()
         .delete(Nl80211Interface::new(if_index).build())
         .execute()
-        .await;
-
-    while let Some(msg) = if_handle.try_next().await? {
-        info!("Response: {msg:?}")
-    }
+        .await?;
 
     Ok(())
 }

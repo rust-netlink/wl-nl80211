@@ -186,4 +186,4 @@ pub use netlink_packet_nl80211::{
     Nl80211WowlanTrigger, Nl80211WowlanTriggerSupport, Nl80211WpaVersions,
 };
 
-pub(crate) use self::handle::nl80211_execute;
+pub(crate) use self::handle::{nl80211_execute, nl80211_execute_ack};

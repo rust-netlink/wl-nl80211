@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: MIT
 
-use futures_core::TryStream;
 use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
-use netlink_packet_generic::GenlMessage;
 
 use crate::{
     Ieee80211AkmSuite, Ieee80211CipherSuite, Nl80211ApSettingsFlags,
     Nl80211Attr, Nl80211AttrsBuilder, Nl80211AuthType, Nl80211Command,
     Nl80211Error, Nl80211Handle, Nl80211HiddenSsid, Nl80211Message,
-    Nl80211WpaVersions, nl80211_execute,
+    Nl80211WpaVersions, nl80211_execute_ack,
 };
 
 /// `NL80211_HIDDEN_SSID_NOT_IN_USE`.
@@ -167,15 +165,12 @@ impl Nl80211StartApRequest {
         Self { handle, attributes }
     }
 
-    pub async fn execute(
-        self,
-    ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
-    {
+    pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Self {
             mut handle,
             attributes,
         } = self;
-        nl80211_execute(
+        nl80211_execute_ack(
             &mut handle,
             Nl80211Message::new(Nl80211Command::StartAp, attributes),
             NLM_F_REQUEST | NLM_F_ACK,
@@ -210,15 +205,12 @@ impl Nl80211StopApRequest {
         Self { handle, attributes }
     }
 
-    pub async fn execute(
-        self,
-    ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
-    {
+    pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Self {
             mut handle,
             attributes,
         } = self;
-        nl80211_execute(
+        nl80211_execute_ack(
             &mut handle,
             Nl80211Message::new(Nl80211Command::StopAp, attributes),
             NLM_F_REQUEST | NLM_F_ACK,

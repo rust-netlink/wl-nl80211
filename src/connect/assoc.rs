@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: MIT
 
-use futures_core::TryStream;
 use netlink_packet_core::{EthernetProtocol, NLM_F_ACK, NLM_F_REQUEST, Nla};
-use netlink_packet_generic::GenlMessage;
 
 use crate::{
     Ieee80211AkmSuite, Ieee80211CipherSuite, Nl80211Attr, Nl80211AttrsBuilder,
     Nl80211Command, Nl80211Error, Nl80211Handle, Nl80211Message, Nl80211UseMfp,
-    Nl80211WpaVersions, nl80211_execute,
+    Nl80211WpaVersions, nl80211_execute_ack,
 };
 
 /// Helper to build the attribute list for a `NL80211_CMD_ASSOCIATE` request.
@@ -131,10 +129,7 @@ impl Nl80211AssociateRequest {
     /// A successful return only means the request was accepted by the kernel;
     /// the association result is delivered asynchronously as a
     /// `NL80211_CMD_ASSOCIATE` event on the multicast group.
-    pub async fn execute(
-        self,
-    ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
-    {
+    pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Nl80211AssociateRequest {
             mut handle,
             attributes,
@@ -144,6 +139,6 @@ impl Nl80211AssociateRequest {
             Nl80211Message::new(Nl80211Command::Associate, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
-        nl80211_execute(&mut handle, nl80211_msg, flags).await
+        nl80211_execute_ack(&mut handle, nl80211_msg, flags).await
     }
 }

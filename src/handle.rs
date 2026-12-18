@@ -2,7 +2,7 @@
 
 use futures_core::{Stream, TryStream};
 use futures_util::{
-    FutureExt, StreamExt,
+    FutureExt, StreamExt, TryStreamExt,
     future::{Either, err},
 };
 use genetlink::GenetlinkHandle;
@@ -175,4 +175,16 @@ pub(crate) async fn nl80211_execute(
             err::<GenlMessage<Nl80211Message>, Nl80211Error>(e).into_stream(),
         ),
     }
+}
+
+/// Execute a request whose only outcome is success or failure. The response
+/// stream is drained so kernel errors are surfaced before returning.
+pub(crate) async fn nl80211_execute_ack(
+    handle: &mut Nl80211Handle,
+    nl80211_msg: Nl80211Message,
+    header_flags: u16,
+) -> Result<(), Nl80211Error> {
+    let mut stream = nl80211_execute(handle, nl80211_msg, header_flags).await;
+    while stream.try_next().await?.is_some() {}
+    Ok(())
 }
