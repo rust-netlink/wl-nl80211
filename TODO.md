@@ -14,8 +14,6 @@ instead of read-side-only accessors or stream-consuming finders.
     implies MFP, AKM/cipher consistency, control-port attributes,
     64 KiB NLA splitting, split wiphy dump coalescing, scan SSID caps.
 - Candidate objects, in priority order:
-  - `Nl80211ConnectParsed`: build `CONNECT` / `AUTHENTICATE` /
-    `ASSOCIATE`, the biggest win for shuli's hand-built attributes.
   - `Nl80211IfaceParsed`: `get_by_name()` + `set()` for interface
     type, MAC, tx power, 4addr; closest analog to the wireguard
     device config.

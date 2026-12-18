@@ -2,8 +2,9 @@
 
 use crate::{
     Nl80211AssociateRequest, Nl80211Attr, Nl80211AuthenticateRequest,
-    Nl80211ConnectRequest, Nl80211ControlPortFrameRequest, Nl80211CqmRequest,
-    Nl80211DelPmkRequest, Nl80211DelPmksaRequest, Nl80211DisconnectRequest,
+    Nl80211Command, Nl80211ConnectParsed, Nl80211ConnectRequest,
+    Nl80211ControlPortFrameRequest, Nl80211CqmRequest, Nl80211DelPmkRequest,
+    Nl80211DelPmksaRequest, Nl80211DisconnectRequest, Nl80211Error,
     Nl80211ExternalAuthRequest, Nl80211FlushPmksaRequest, Nl80211FrameRequest,
     Nl80211Handle, Nl80211KeyRequest, Nl80211RegisterFrameRequest,
     Nl80211RekeyOffloadRequest, Nl80211SetPmkRequest, Nl80211SetPmksaRequest,
@@ -40,6 +41,46 @@ impl Nl80211ConnectionHandle {
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211ConnectRequest {
         Nl80211ConnectRequest::new(self.0.clone(), attributes)
+    }
+
+    /// Request a connection using the validated high-level configuration.
+    ///
+    /// The WPA3, AKM/cipher, MFP and control-port rules are applied while
+    /// building the request; invalid combinations fail before anything is
+    /// sent to the kernel.
+    pub fn connect_parsed(
+        &self,
+        parsed: Nl80211ConnectParsed,
+    ) -> Result<Nl80211ConnectRequest, Nl80211Error> {
+        let message = parsed.build(Nl80211Command::Connect)?;
+        Ok(Nl80211ConnectRequest::new(
+            self.0.clone(),
+            message.attributes,
+        ))
+    }
+
+    /// Authenticate using the validated high-level configuration.
+    pub fn authenticate_parsed(
+        &self,
+        parsed: Nl80211ConnectParsed,
+    ) -> Result<Nl80211AuthenticateRequest, Nl80211Error> {
+        let message = parsed.build(Nl80211Command::Authenticate)?;
+        Ok(Nl80211AuthenticateRequest::new(
+            self.0.clone(),
+            message.attributes,
+        ))
+    }
+
+    /// Associate using the validated high-level configuration.
+    pub fn associate_parsed(
+        &self,
+        parsed: Nl80211ConnectParsed,
+    ) -> Result<Nl80211AssociateRequest, Nl80211Error> {
+        let message = parsed.build(Nl80211Command::Associate)?;
+        Ok(Nl80211AssociateRequest::new(
+            self.0.clone(),
+            message.attributes,
+        ))
     }
 
     /// Request a disconnection (equivalent to `iw dev DEVICE disconnect`).
