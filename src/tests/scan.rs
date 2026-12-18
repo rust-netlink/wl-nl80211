@@ -3,16 +3,16 @@
 use genetlink::RawGenlMessage;
 use netlink_packet_core::{
     Emitable, NetlinkDeserializable, NetlinkHeader, NetlinkMessage,
-    NetlinkPayload, Nla,
+    NetlinkPayload, Nla, ParseableParametrized,
 };
 use netlink_packet_generic::{GenlHeader, GenlMessage};
 
 use crate::{
     Ieee80211AkmSuite, Ieee80211CapabilityInfo, Ieee80211CipherSuite,
     Ieee80211RsnCapabilities, Nl80211Attr, Nl80211BssParsed, Nl80211BssUseFor,
-    Nl80211Command, Nl80211Message, Nl80211Scan, Nl80211SchedScanMatch,
-    Nl80211SchedScanMatchAttr, Nl80211SchedScanPlan, Nl80211SchedScanPlanAttr,
-    Nl80211Ssid,
+    Nl80211Command, Nl80211Message, Nl80211Scan, Nl80211ScanFlags,
+    Nl80211ScanParsed, Nl80211SchedScanMatch, Nl80211SchedScanMatchAttr,
+    Nl80211SchedScanPlan, Nl80211SchedScanPlanAttr, Nl80211Ssid,
 };
 
 const NL80211_CMD_START_SCHED_SCAN: u8 = 75;
@@ -203,4 +203,25 @@ fn test_captured_scan_reply_bss_parsed() {
     original.sort_unstable_by_key(|a| a.kind_bare());
     rebuilt.sort_unstable_by_key(|a| a.kind_bare());
     assert_eq!(rebuilt, original);
+}
+
+// Captured `iw wlan0 scan` request: `NL80211_ATTR_IFINDEX`, a wildcard
+// `NL80211_ATTR_SCAN_SSIDS` and `NL80211_ATTR_SCAN_FLAGS`
+// (`NL80211_SCAN_FLAG_COLOCATED_6GHZ`).
+#[test]
+fn test_captured_trigger_scan_parsed() {
+    let raw = vec![
+        0x21, 0x00, 0x00, 0x00, 0x08, 0x00, 0x03, 0x00, 0x02, 0x00, 0x00, 0x00,
+        0x08, 0x00, 0x2d, 0x00, 0x04, 0x00, 0x01, 0x00, 0x08, 0x00, 0x9e, 0x00,
+        0x00, 0x40, 0x00, 0x00,
+    ];
+    let header = GenlHeader::parse(&raw[..4]).unwrap();
+    let msg = Nl80211Message::parse_with_param(&raw[4..], header).unwrap();
+    let parsed = Nl80211ScanParsed::from(&msg);
+    assert_eq!(parsed.if_index, Some(2));
+    assert_eq!(parsed.ssids, Some(vec![Nl80211Ssid::default()]));
+    assert_eq!(parsed.scan_flags, Some(Nl80211ScanFlags::Colocated6Ghz));
+
+    let rebuilt = parsed.build(Nl80211Command::TriggerScan).unwrap();
+    assert_eq!(rebuilt.attributes, msg.attributes);
 }
