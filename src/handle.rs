@@ -19,6 +19,10 @@ use crate::{
     Nl80211WiphyHandle,
 };
 
+/// A handle for issuing nl80211 generic-netlink requests.
+///
+/// Cloning the handle is cheap and shares the underlying connection and
+/// generic-netlink family ID cache.
 #[derive(Clone, Debug)]
 pub struct Nl80211Handle {
     handle: GenetlinkHandle,
@@ -41,37 +45,39 @@ impl Nl80211Handle {
         Self::from(handle)
     }
 
-    // equivalent to `iw dev` command
+    /// Access interface operations (equivalent to `iw dev`).
     pub fn interface(&self) -> Nl80211InterfaceHandle {
         Nl80211InterfaceHandle::new(self.clone())
     }
 
-    // equivalent to `iw dev DEVICE station` command
+    /// Access station operations (equivalent to `iw dev DEVICE station`).
     pub fn station(&self) -> Nl80211StationHandle {
         Nl80211StationHandle::new(self.clone())
     }
 
-    // equivalent to `iw phy` command
+    /// Access wiphy operations (equivalent to `iw phy`).
     pub fn wiphy(&self) -> Nl80211WiphyHandle {
         Nl80211WiphyHandle::new(self.clone())
     }
 
-    // equivalent to `iw dev DEVICE scan` command
+    /// Access scan operations (equivalent to `iw dev DEVICE scan`).
     pub fn scan(&self) -> Nl80211ScanHandle {
         Nl80211ScanHandle::new(self.clone())
     }
 
-    // equivalent to `iw dev DEVICE connect` / `disconnect` commands
+    /// Access connection and station security operations (equivalent to
+    /// `iw dev DEVICE connect` / `disconnect` and related commands).
     pub fn connection(&self) -> Nl80211ConnectionHandle {
         Nl80211ConnectionHandle::new(self.clone())
     }
 
-    // equivalent to `iw DEVICE survey dump` command
+    /// Access survey operations (equivalent to `iw dev DEVICE survey dump`).
     pub fn survey(&self) -> Nl80211SurveyHandle {
         Nl80211SurveyHandle::new(self.clone())
     }
 
-    // equivalent to `iw reg get` / `iw reg set` commands
+    /// Access regulatory-domain operations (equivalent to `iw reg get` /
+    /// `iw reg set`).
     pub fn reg(&self) -> Nl80211RegHandle {
         Nl80211RegHandle::new(self.clone())
     }
@@ -135,6 +141,11 @@ impl Nl80211Handle {
         Nl80211RadarDetectRequest::new(self.clone(), attributes)
     }
 
+    /// Send a raw nl80211 request and return the response stream.
+    ///
+    /// The generic-netlink family ID is resolved automatically when needed.
+    /// Failures before the request is sent and errors yielded by the response
+    /// stream are mapped to [`Nl80211Error`].
     pub async fn request(
         &self,
         message: NetlinkMessage<GenlMessage<Nl80211Message>>,
