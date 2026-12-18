@@ -6,6 +6,7 @@ use crate::{
     Nl80211Attr, Nl80211AttrsBuilder, Nl80211Handle, Nl80211SurveyGetRequest,
 };
 
+#[derive(Debug, Clone)]
 pub struct Nl80211SurveyHandle(Nl80211Handle);
 
 #[derive(Debug)]
