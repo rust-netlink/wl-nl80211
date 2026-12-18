@@ -258,3 +258,30 @@ impl Nl80211KeyRequest {
             .await
     }
 }
+
+/// Sends a `NL80211_CMD_SET_KEY` request.
+#[derive(Debug, Clone)]
+pub struct Nl80211SetKeyRequest {
+    handle: Nl80211Handle,
+    attributes: Vec<Nl80211Attr>,
+}
+
+impl Nl80211SetKeyRequest {
+    pub(crate) fn new(
+        handle: Nl80211Handle,
+        attributes: Vec<Nl80211Attr>,
+    ) -> Self {
+        Nl80211SetKeyRequest { handle, attributes }
+    }
+
+    /// Send the `NL80211_CMD_SET_KEY` request.
+    ///
+    /// A successful return only means the request was accepted by the kernel.
+    pub async fn execute(self) -> Result<(), Nl80211Error> {
+        let Nl80211SetKeyRequest { handle, attributes } = self;
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::SetKey, attributes);
+        nl80211_execute_ack(&handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
+            .await
+    }
+}

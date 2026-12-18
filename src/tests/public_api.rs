@@ -12,7 +12,7 @@ use crate::{
     Nl80211EventWiphyRegChange, Nl80211IfaceParsed, Nl80211KeyParsed,
     Nl80211KeyRequestBuilder, Nl80211MacAclRequest, Nl80211RadarDetectRequest,
     Nl80211RegGetRequest, Nl80211RegSetRequest,
-    Nl80211RekeyOffloadRequestBuilder, Nl80211ScanParsed,
+    Nl80211RekeyOffloadRequestBuilder, Nl80211ScanParsed, Nl80211SetKeyRequest,
     Nl80211StationDumpRequest, Nl80211StationGetRequest, Nl80211TxPowerSetting,
     Nl80211WiphyParsed, Nl80211WmmRule, Nl80211WowlanRequestBuilder, genl,
     packet_nl80211, proto, sys,
@@ -62,6 +62,7 @@ fn connection_constructors_use_nl80211_error() {
 #[test]
 fn reachable_public_types_are_nameable() {
     let _ = type_name::<Option<Nl80211KeyRequestBuilder>>();
+    let _ = type_name::<Option<Nl80211SetKeyRequest>>();
     let _ = type_name::<Option<Nl80211CqmRequestBuilder>>();
     let _ = type_name::<Option<Nl80211RekeyOffloadRequestBuilder>>();
     let _ = type_name::<Option<Nl80211StationDumpRequest>>();

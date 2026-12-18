@@ -8,7 +8,8 @@ use crate::{
     Nl80211ExternalAuthRequest, Nl80211FlushPmksaRequest, Nl80211FrameRequest,
     Nl80211Handle, Nl80211KeyParsed, Nl80211KeyRequest,
     Nl80211RegisterFrameRequest, Nl80211RekeyOffloadRequest,
-    Nl80211SetPmkRequest, Nl80211SetPmksaRequest, Nl80211WowlanRequest,
+    Nl80211SetKeyRequest, Nl80211SetPmkRequest, Nl80211SetPmksaRequest,
+    Nl80211WowlanRequest,
 };
 
 /// A handle to send connection management commands (`NL80211_CMD_CONNECT` and
@@ -177,6 +178,26 @@ impl Nl80211ConnectionHandle {
     ) -> Result<Nl80211KeyRequest, Nl80211Error> {
         let msg = parsed.build(Nl80211Command::NewKey)?;
         Ok(Nl80211KeyRequest::new(self.0.clone(), msg.attributes))
+    }
+
+    /// Replace an existing key (`NL80211_CMD_SET_KEY`).
+    ///
+    /// The `attributes` are normally produced by [`crate::Nl80211Key`] or
+    /// [`crate::Nl80211KeyParsed`].
+    pub fn set_key(
+        &self,
+        attributes: Vec<Nl80211Attr>,
+    ) -> Nl80211SetKeyRequest {
+        Nl80211SetKeyRequest::new(self.0.clone(), attributes)
+    }
+
+    /// Replace an existing key using the validated high-level configuration.
+    pub fn set_key_parsed(
+        &self,
+        parsed: Nl80211KeyParsed,
+    ) -> Result<Nl80211SetKeyRequest, Nl80211Error> {
+        let msg = parsed.build(Nl80211Command::SetKey)?;
+        Ok(Nl80211SetKeyRequest::new(self.0.clone(), msg.attributes))
     }
 
     /// Hand GTK rekey material to the driver/firmware
