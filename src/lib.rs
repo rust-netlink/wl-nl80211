@@ -81,7 +81,9 @@ pub use self::iface::{
 pub use self::key_request::{
     Nl80211Key, Nl80211KeyRequest, Nl80211KeyRequestBuilder,
 };
-pub use self::parsed::{Nl80211ConnectParsed, Nl80211IfaceParsed};
+pub use self::parsed::{
+    Nl80211BssParsed, Nl80211ConnectParsed, Nl80211IfaceParsed,
+};
 pub use self::reg::{
     Nl80211Reg, Nl80211RegGetRequest, Nl80211RegHandle, Nl80211RegSetRequest,
 };
