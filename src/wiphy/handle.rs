@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 use crate::{
-    Nl80211Attr, Nl80211AttrsBuilder, Nl80211ChannelWidth, Nl80211Handle,
-    Nl80211HtWiphyChannelType, Nl80211WiphyGetRequest, Nl80211WiphySetRequest,
+    Nl80211Attr, Nl80211AttrsBuilder, Nl80211ChannelWidth, Nl80211Error,
+    Nl80211Handle, Nl80211HtWiphyChannelType, Nl80211WiphyGetRequest,
+    Nl80211WiphyParsed, Nl80211WiphySetRequest,
 };
 
 #[derive(Debug)]
@@ -21,6 +22,13 @@ impl Nl80211WiphyHandle {
     /// single wiphy.
     pub fn get(&self) -> Nl80211WiphyGetRequest {
         Nl80211WiphyGetRequest::new(self.0.clone())
+    }
+
+    /// Retrieve and coalesce the wiphy capabilities for every wiphy.
+    pub async fn get_parsed(
+        &self,
+    ) -> Result<Vec<Nl80211WiphyParsed>, Nl80211Error> {
+        self.get().execute_parsed().await
     }
 
     pub fn set(&self, attributes: Vec<Nl80211Attr>) -> Nl80211WiphySetRequest {

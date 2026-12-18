@@ -14,8 +14,6 @@ instead of read-side-only accessors or stream-consuming finders.
     implies MFP, AKM/cipher consistency, control-port attributes,
     64 KiB NLA splitting, split wiphy dump coalescing, scan SSID caps.
 - Candidate objects, in priority order:
-  - `Nl80211WiphyParsed`: capabilities (supported commands, bands,
-    features, max scan SSIDs) for the SoftMAC/FullMAC switch.
   - `Nl80211ScanParsed`, `Nl80211KeyParsed`: build-only configs.
 - Handle verbs for the common flows, e.g.
   `Nl80211ConnectionHandle::connect_parsed()` and

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 
 use futures_core::TryStream;
+use futures_util::TryStreamExt;
 use netlink_packet_core::{NLM_F_DUMP, NLM_F_REQUEST};
 use netlink_packet_generic::GenlMessage;
 
 use crate::{
     Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Handle, Nl80211Message,
-    nl80211_execute,
+    Nl80211WiphyParsed, nl80211_execute,
 };
 
 pub struct Nl80211WiphyGetRequest {
@@ -67,5 +68,18 @@ impl Nl80211WiphyGetRequest {
         let flags = NLM_F_REQUEST | NLM_F_DUMP;
 
         nl80211_execute(&mut handle, nl80211_msg, flags).await
+    }
+
+    /// Execute the request and coalesce split wiphy dump chunks into one
+    /// [`Nl80211WiphyParsed`] per wiphy.
+    pub async fn execute_parsed(
+        self,
+    ) -> Result<Vec<Nl80211WiphyParsed>, Nl80211Error> {
+        let mut stream = self.execute().await;
+        let mut messages = Vec::new();
+        while let Some(msg) = stream.try_next().await? {
+            messages.push(msg.payload);
+        }
+        Ok(Nl80211WiphyParsed::coalesce_messages(messages))
     }
 }

@@ -83,6 +83,7 @@ pub use self::key_request::{
 };
 pub use self::parsed::{
     Nl80211BssParsed, Nl80211ConnectParsed, Nl80211IfaceParsed,
+    Nl80211WiphyParsed,
 };
 pub use self::reg::{
     Nl80211Reg, Nl80211RegGetRequest, Nl80211RegHandle, Nl80211RegSetRequest,
