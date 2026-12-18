@@ -12,4 +12,5 @@ mod public_api;
 mod reg;
 mod roaming;
 mod scan;
+mod wiphy;
 mod wowlan;

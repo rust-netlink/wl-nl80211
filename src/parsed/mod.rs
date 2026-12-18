@@ -3,10 +3,11 @@
 mod bss;
 mod connect;
 mod iface;
+mod wiphy;
 
 pub use self::{
     bss::Nl80211BssParsed, connect::Nl80211ConnectParsed,
-    iface::Nl80211IfaceParsed,
+    iface::Nl80211IfaceParsed, wiphy::Nl80211WiphyParsed,
 };
 
 use netlink_packet_core::Nla;
@@ -57,11 +58,10 @@ pub(crate) fn validate_ssid(
     Ok(())
 }
 
-pub(crate) fn build_message(
-    cmd: Nl80211Command,
-    attributes: Vec<Nl80211Attr>,
-) -> Result<Nl80211Message, Nl80211Error> {
-    for attr in &attributes {
+pub(crate) fn check_attributes(
+    attributes: &[Nl80211Attr],
+) -> Result<(), Nl80211Error> {
+    for attr in attributes {
         let mut buf = Vec::new();
         attr.emit(&mut buf).map_err(|e| {
             Nl80211Error::invalid_input(format!(
@@ -70,5 +70,13 @@ pub(crate) fn build_message(
             ))
         })?;
     }
+    Ok(())
+}
+
+pub(crate) fn build_message(
+    cmd: Nl80211Command,
+    attributes: Vec<Nl80211Attr>,
+) -> Result<Nl80211Message, Nl80211Error> {
+    check_attributes(&attributes)?;
     Ok(Nl80211Message::new(cmd, attributes))
 }
