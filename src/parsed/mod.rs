@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MIT
 
+mod bss;
 mod connect;
 mod iface;
 
-pub use self::{connect::Nl80211ConnectParsed, iface::Nl80211IfaceParsed};
+pub use self::{
+    bss::Nl80211BssParsed, connect::Nl80211ConnectParsed,
+    iface::Nl80211IfaceParsed,
+};
 
 use netlink_packet_core::Nla;
 

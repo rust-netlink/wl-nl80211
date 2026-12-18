@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 
+use futures_util::TryStreamExt;
 use netlink_packet_core::Nla;
 
 use crate::{
-    Nl80211Attr, Nl80211AttrsBuilder, Nl80211Handle, Nl80211ScanFlags,
-    Nl80211ScanGetRequest, Nl80211ScanScheduleRequest,
-    Nl80211ScanScheduleStopRequest, Nl80211ScanTriggerRequest,
-    Nl80211SchedScanMatch, Nl80211SchedScanPlan, Nl80211Ssid,
+    Nl80211Attr, Nl80211AttrsBuilder, Nl80211BssParsed, Nl80211Error,
+    Nl80211Handle, Nl80211ScanFlags, Nl80211ScanGetRequest,
+    Nl80211ScanScheduleRequest, Nl80211ScanScheduleStopRequest,
+    Nl80211ScanTriggerRequest, Nl80211SchedScanMatch, Nl80211SchedScanPlan,
+    Nl80211Ssid,
 };
 
 #[derive(Debug, Clone)]
@@ -21,6 +23,23 @@ impl Nl80211ScanHandle {
     /// (equivalent to `iw dev DEVICE scan dump`)
     pub fn dump(&self, if_index: u32) -> Nl80211ScanGetRequest {
         Nl80211ScanGetRequest::new(self.0.clone(), if_index)
+    }
+
+    /// Retrieve the current scan data as parsed BSS entries.
+    pub async fn dump_parsed(
+        &self,
+        if_index: u32,
+    ) -> Result<Vec<Nl80211BssParsed>, Nl80211Error> {
+        let mut stream = self.dump(if_index).execute().await;
+        let mut bss = Vec::new();
+        while let Some(msg) = stream.try_next().await? {
+            for attr in &msg.payload.attributes {
+                if let Nl80211Attr::Bss(infos) = attr {
+                    bss.push(Nl80211BssParsed::from(infos.as_slice()));
+                }
+            }
+        }
+        Ok(bss)
     }
 
     /// Trigger a scan (equivalent to `iw dev DEVICE scan trigger`)
