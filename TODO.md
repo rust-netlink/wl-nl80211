@@ -13,11 +13,6 @@ instead of read-side-only accessors or stream-consuming finders.
   - Centralize the kernel rules: `IFNAMSIZ` and NUL checks, WPA3
     implies MFP, AKM/cipher consistency, control-port attributes,
     64 KiB NLA splitting, split wiphy dump coalescing, scan SSID caps.
-- Candidate objects, in priority order:
-  - `Nl80211KeyParsed`: build-only config.
-- Handle verbs for the common flows, e.g.
-  `Nl80211ConnectionHandle::connect_parsed()` and
-  `Nl80211InterfaceHandle::get_by_name()`.
 - Unit tests per parsed type with captured nlmon messages, plus
   kernel integration tests (`mac80211_hwsim`) gated and `#[ignore]`d
   like `nl-wireguard/tests/wireguard_kernel.rs`.

@@ -6,9 +6,9 @@ use crate::{
     Nl80211ControlPortFrameRequest, Nl80211CqmRequest, Nl80211DelPmkRequest,
     Nl80211DelPmksaRequest, Nl80211DisconnectRequest, Nl80211Error,
     Nl80211ExternalAuthRequest, Nl80211FlushPmksaRequest, Nl80211FrameRequest,
-    Nl80211Handle, Nl80211KeyRequest, Nl80211RegisterFrameRequest,
-    Nl80211RekeyOffloadRequest, Nl80211SetPmkRequest, Nl80211SetPmksaRequest,
-    Nl80211WowlanRequest,
+    Nl80211Handle, Nl80211KeyParsed, Nl80211KeyRequest,
+    Nl80211RegisterFrameRequest, Nl80211RekeyOffloadRequest,
+    Nl80211SetPmkRequest, Nl80211SetPmksaRequest, Nl80211WowlanRequest,
 };
 
 /// A handle to send connection management commands (`NL80211_CMD_CONNECT` and
@@ -168,6 +168,15 @@ impl Nl80211ConnectionHandle {
     /// [`crate::Nl80211Key::new_gtk`].
     pub fn new_key(&self, attributes: Vec<Nl80211Attr>) -> Nl80211KeyRequest {
         Nl80211KeyRequest::new(self.0.clone(), attributes)
+    }
+
+    /// Install a key using the validated high-level configuration.
+    pub fn new_key_parsed(
+        &self,
+        parsed: Nl80211KeyParsed,
+    ) -> Result<Nl80211KeyRequest, Nl80211Error> {
+        let msg = parsed.build(Nl80211Command::NewKey)?;
+        Ok(Nl80211KeyRequest::new(self.0.clone(), msg.attributes))
     }
 
     /// Hand GTK rekey material to the driver/firmware

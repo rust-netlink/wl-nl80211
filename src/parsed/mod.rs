@@ -3,12 +3,13 @@
 mod bss;
 mod connect;
 mod iface;
+mod key;
 mod scan;
 mod wiphy;
 
 pub use self::{
     bss::Nl80211BssParsed, connect::Nl80211ConnectParsed,
-    iface::Nl80211IfaceParsed, scan::Nl80211ScanParsed,
+    iface::Nl80211IfaceParsed, key::Nl80211KeyParsed, scan::Nl80211ScanParsed,
     wiphy::Nl80211WiphyParsed,
 };
 
