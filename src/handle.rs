@@ -5,9 +5,10 @@ use futures_util::{
     FutureExt, StreamExt, TryStreamExt,
     future::{Either, err},
 };
-use genetlink::GenetlinkHandle;
+use genetlink::{GenetlinkHandle, RawGenlMessage};
 use netlink_packet_core::NetlinkMessage;
 use netlink_packet_generic::GenlMessage;
+use netlink_proto::ConnectionHandle;
 
 use crate::{
     Nl80211ConnectionHandle, Nl80211Error, Nl80211InterfaceHandle,
@@ -23,9 +24,21 @@ pub struct Nl80211Handle {
     handle: GenetlinkHandle,
 }
 
+impl From<GenetlinkHandle> for Nl80211Handle {
+    fn from(handle: GenetlinkHandle) -> Self {
+        Nl80211Handle { handle }
+    }
+}
+
+impl From<ConnectionHandle<RawGenlMessage>> for Nl80211Handle {
+    fn from(handle: ConnectionHandle<RawGenlMessage>) -> Self {
+        Self::from(GenetlinkHandle::from(handle))
+    }
+}
+
 impl Nl80211Handle {
     pub(crate) fn new(handle: GenetlinkHandle) -> Self {
-        Nl80211Handle { handle }
+        Self::from(handle)
     }
 
     // equivalent to `iw dev` command
