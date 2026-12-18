@@ -1,20 +1,9 @@
-## Parsed layer (`Nl80211XxxParsed`)
+# TODO
 
-Rework the high-level API after `nl-wireguard`
-(`/home/fge/Source/netlink/nl-wireguard`): per-object parsed types
-round-tripping between kernel messages and a user-facing config,
-instead of read-side-only accessors or stream-consuming finders.
+No outstanding tasks.
 
-- Parsed type shape, mirroring `WireguardParsed`:
-  - `#[non_exhaustive]` + `Default` + public fields.
-  - `From<&[Nl80211Attr]>` / `From<Vec<...>>` to parse replies and
-    `build()` / `build_messages()` to emit requests, so a config read
-    back from the kernel can be applied again.
-  - Centralize the kernel rules: `IFNAMSIZ` and NUL checks, WPA3
-    implies MFP, AKM/cipher consistency, control-port attributes,
-    64 KiB NLA splitting, split wiphy dump coalescing, scan SSID caps.
-- Unit tests per parsed type with captured nlmon messages, plus
-  kernel integration tests (`mac80211_hwsim`) gated and `#[ignore]`d
-  like `nl-wireguard/tests/wireguard_kernel.rs`.
-- A high-level helper must have both a parse and a build side;
-  read-only "find the attribute" helpers stay in the caller.
+## Notes
+
+- Configurations whose netlink attribute does not fit in the 64 KiB NLA
+  limit are rejected with `ErrorKind::InvalidInput`; the modeled nl80211
+  commands do not accept configurations split over multiple messages.
