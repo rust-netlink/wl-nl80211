@@ -519,9 +519,8 @@ fn attr_reason(msg: &Nl80211Message) -> Ieee80211ReasonCode {
 
 /// The IEEE 802.11 reason code of a deauth/disassoc event. The kernel
 /// reports these events with the full management frame in
-/// `NL80211_ATTR_FRAME` and no `NL80211_ATTR_REASON_CODE`; the reason
-/// code sits at offset 24-25 of the frame (after the 24-byte 802.11
-/// header).
+/// `NL80211_ATTR_FRAME` and no `NL80211_ATTR_REASON_CODE`; the packet
+/// crate extracts the reason code from the parsed frame.
 fn attr_frame_reason(msg: &Nl80211Message) -> Option<Ieee80211ReasonCode> {
     attr_frame(msg)
         .and_then(|frame| Ieee80211Frame::parse(&frame).ok())
