@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 mod connect;
+mod iface;
 
-pub use self::connect::Nl80211ConnectParsed;
+pub use self::{connect::Nl80211ConnectParsed, iface::Nl80211IfaceParsed};
 
 use netlink_packet_core::Nla;
 
@@ -10,8 +11,33 @@ use crate::{
     Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Message, Nl80211Ssid,
 };
 
+/// Maximum length of an interface name, `IFNAMSIZ` from
+/// `include/uapi/linux/if.h` includes the trailing NUL byte.
+pub(crate) const IFNAMSIZ: usize = 16;
+
 /// Maximum length of an IEEE 802.11 SSID in octets.
 pub(crate) const MAX_SSID_LEN: usize = 32;
+
+pub(crate) fn validate_ifname(
+    field: &str,
+    value: &str,
+) -> Result<(), Nl80211Error> {
+    if value.len() >= IFNAMSIZ {
+        return Err(Nl80211Error::invalid_input(format!(
+            "`{field}` can not be longer than {} bytes, but `{value}` holds \
+             {} bytes",
+            IFNAMSIZ - 1,
+            value.len()
+        )));
+    }
+    if value.contains('\0') {
+        return Err(Nl80211Error::invalid_input(format!(
+            "`{field}` can not hold a NUL byte, the kernel would use the name \
+             in front of it"
+        )));
+    }
+    Ok(())
+}
 
 pub(crate) fn validate_ssid(
     field: &str,

@@ -6,6 +6,7 @@ mod connect;
 mod control_port_frame;
 mod cqm;
 mod event;
+mod iface;
 mod key;
 mod public_api;
 mod reg;

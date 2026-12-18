@@ -25,6 +25,7 @@ pub enum ErrorKind {
     EncodeError,
     IoError,
     InvalidInput,
+    NotFound,
 }
 
 impl Display for ErrorKind {
@@ -37,6 +38,7 @@ impl Display for ErrorKind {
             Self::EncodeError => "encode_error",
             Self::IoError => "io_error",
             Self::InvalidInput => "invalid_input",
+            Self::NotFound => "not_found",
         })
     }
 }
@@ -56,6 +58,7 @@ pub enum Nl80211Error {
     EncodeFailed(EncodeError),
     IoError(io::Error),
     InvalidInput(String),
+    NotFound(String),
     Bug(String),
 }
 
@@ -86,6 +89,7 @@ impl Display for Nl80211Error {
             }
             Self::IoError(e) => write!(f, "Netlink I/O failed: {e}"),
             Self::InvalidInput(msg) => write!(f, "Invalid input: {msg}"),
+            Self::NotFound(msg) => write!(f, "Not found: {msg}"),
             Self::Bug(msg) => write!(f, "A bug in this crate: {msg}"),
         }
     }
@@ -122,6 +126,7 @@ impl Nl80211Error {
             Self::EncodeFailed(_) => ErrorKind::EncodeError,
             Self::IoError(_) => ErrorKind::IoError,
             Self::InvalidInput(_) => ErrorKind::InvalidInput,
+            Self::NotFound(_) => ErrorKind::NotFound,
             Self::Bug(_) => ErrorKind::Bug,
         }
     }
@@ -312,6 +317,7 @@ mod tests {
             (ErrorKind::EncodeError, "encode_error"),
             (ErrorKind::IoError, "io_error"),
             (ErrorKind::InvalidInput, "invalid_input"),
+            (ErrorKind::NotFound, "not_found"),
         ] {
             assert_eq!(name, kind.to_string());
         }
