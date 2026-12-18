@@ -59,7 +59,7 @@ fn event_parse_returns_netlink_errors() {
 
     assert!(matches!(
         Nl80211Event::parse(msg),
-        Err(Nl80211Error::NetlinkError(_))
+        Err(Nl80211Error::NetlinkError { .. })
     ));
 }
 

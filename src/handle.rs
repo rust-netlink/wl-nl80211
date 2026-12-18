@@ -134,14 +134,23 @@ impl Nl80211Handle {
         > + use<>,
         Nl80211Error,
     > {
+        let request_for_error = message.clone();
+        let stream_request = message.clone();
         self.handle
             .request(message)
             .await
-            .map(|stream| stream.map(|item| item.map_err(Nl80211Error::from)))
+            .map(move |stream| {
+                stream.map(move |item| {
+                    item.map_err(|e| {
+                        Nl80211Error::from_genetlink_error(
+                            e,
+                            Some(&stream_request),
+                        )
+                    })
+                })
+            })
             .map_err(|e| {
-                Nl80211Error::RequestFailed(format!(
-                    "BUG: Request failed with {e}"
-                ))
+                Nl80211Error::from_genetlink_error(e, Some(&request_for_error))
             })
     }
 }
@@ -157,10 +166,11 @@ pub(crate) async fn nl80211_execute(
 
     nl_msg.header.flags = header_flags;
 
+    let request = nl_msg.clone();
     match handle.request(nl_msg).await {
-        Ok(response) => {
-            Either::Left(response.map(move |msg| Ok(try_nl80211!(msg))))
-        }
+        Ok(response) => Either::Left(
+            response.map(move |msg| Ok(try_nl80211!(msg, &request))),
+        ),
         Err(e) => Either::Right(
             err::<GenlMessage<Nl80211Message>, Nl80211Error>(e).into_stream(),
         ),
