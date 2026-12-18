@@ -136,7 +136,7 @@ impl Nl80211Handle {
     }
 
     pub async fn request(
-        &mut self,
+        &self,
         message: NetlinkMessage<GenlMessage<Nl80211Message>>,
     ) -> Result<
         impl Stream<
@@ -169,7 +169,7 @@ impl Nl80211Handle {
 }
 
 pub(crate) async fn nl80211_execute(
-    handle: &mut Nl80211Handle,
+    handle: &Nl80211Handle,
     nl80211_msg: Nl80211Message,
     header_flags: u16,
 ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error> + use<>
@@ -193,7 +193,7 @@ pub(crate) async fn nl80211_execute(
 /// Execute a request whose only outcome is success or failure. The response
 /// stream is drained so kernel errors are surfaced before returning.
 pub(crate) async fn nl80211_execute_ack(
-    handle: &mut Nl80211Handle,
+    handle: &Nl80211Handle,
     nl80211_msg: Nl80211Message,
     header_flags: u16,
 ) -> Result<(), Nl80211Error> {

@@ -62,16 +62,13 @@ impl Nl80211FrameRequest {
         self,
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
     {
-        let Nl80211FrameRequest {
-            mut handle,
-            attributes,
-        } = self;
+        let Nl80211FrameRequest { handle, attributes } = self;
 
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::Frame, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
-        nl80211_execute(&mut handle, nl80211_msg, flags).await
+        nl80211_execute(&handle, nl80211_msg, flags).await
     }
 }
 
@@ -125,16 +122,13 @@ impl Nl80211RegisterFrameRequest {
 
     /// Send the `NL80211_CMD_REGISTER_FRAME` request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
-        let Nl80211RegisterFrameRequest {
-            mut handle,
-            attributes,
-        } = self;
+        let Nl80211RegisterFrameRequest { handle, attributes } = self;
 
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::RegisterFrame, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
-        nl80211_execute_ack(&mut handle, nl80211_msg, flags).await
+        nl80211_execute_ack(&handle, nl80211_msg, flags).await
     }
 }
 
@@ -200,15 +194,12 @@ impl Nl80211ControlPortFrameRequest {
     /// transmission; the peer's response arrives as a
     /// `NL80211_CMD_CONTROL_PORT_FRAME` event.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
-        let Nl80211ControlPortFrameRequest {
-            mut handle,
-            attributes,
-        } = self;
+        let Nl80211ControlPortFrameRequest { handle, attributes } = self;
 
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::ControlPortFrame, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
-        nl80211_execute_ack(&mut handle, nl80211_msg, flags).await
+        nl80211_execute_ack(&handle, nl80211_msg, flags).await
     }
 }

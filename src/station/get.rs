@@ -35,14 +35,14 @@ impl Nl80211StationGetRequest {
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
     {
         let Self {
-            mut handle,
+            handle,
             if_index,
             mac_address,
         } = self;
 
         let nl80211_msg = build_message(if_index, mac_address);
 
-        nl80211_execute(&mut handle, nl80211_msg, STATION_GET_FLAGS).await
+        nl80211_execute(&handle, nl80211_msg, STATION_GET_FLAGS).await
     }
 }
 

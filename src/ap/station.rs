@@ -40,12 +40,9 @@ macro_rules! station_builder {
             }
 
             pub async fn execute(self) -> Result<(), Nl80211Error> {
-                let Self {
-                    mut handle,
-                    attributes,
-                } = self;
+                let Self { handle, attributes } = self;
                 nl80211_execute_ack(
-                    &mut handle,
+                    &handle,
                     Nl80211Message::new($cmd, attributes),
                     NLM_F_REQUEST | NLM_F_ACK,
                 )

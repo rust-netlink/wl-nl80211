@@ -66,13 +66,13 @@ impl Nl80211RegGetRequest {
         self,
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
     {
-        let Self { mut handle, filter } = self;
+        let Self { handle, filter } = self;
         let mut attributes = Vec::new();
         if let Some(filter) = filter {
             attributes.push(filter);
         }
         nl80211_execute(
-            &mut handle,
+            &handle,
             Nl80211Message::new(Nl80211Command::GetReg, attributes),
             NLM_F_REQUEST | NLM_F_DUMP,
         )
@@ -95,12 +95,9 @@ impl Nl80211RegSetRequest {
     }
 
     pub async fn execute(self) -> Result<(), Nl80211Error> {
-        let Self {
-            mut handle,
-            attributes,
-        } = self;
+        let Self { handle, attributes } = self;
         nl80211_execute_ack(
-            &mut handle,
+            &handle,
             Nl80211Message::new(Nl80211Command::ReqSetReg, attributes),
             NLM_F_REQUEST | NLM_F_ACK,
         )

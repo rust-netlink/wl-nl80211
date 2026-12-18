@@ -101,13 +101,10 @@ impl Nl80211RekeyOffloadRequest {
     /// A successful return only means the request was accepted by the
     /// driver; unsupported drivers reply with a netlink error.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
-        let Nl80211RekeyOffloadRequest {
-            mut handle,
-            attributes,
-        } = self;
+        let Nl80211RekeyOffloadRequest { handle, attributes } = self;
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::SetRekeyOffload, attributes);
-        nl80211_execute_ack(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
+        nl80211_execute_ack(&handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }
 }

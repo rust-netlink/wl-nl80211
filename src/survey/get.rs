@@ -26,16 +26,13 @@ impl Nl80211SurveyGetRequest {
         self,
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
     {
-        let Self {
-            mut handle,
-            attributes,
-        } = self;
+        let Self { handle, attributes } = self;
 
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::GetSurvey, attributes);
 
         let flags = NLM_F_REQUEST | NLM_F_DUMP;
 
-        nl80211_execute(&mut handle, nl80211_msg, flags).await
+        nl80211_execute(&handle, nl80211_msg, flags).await
     }
 }

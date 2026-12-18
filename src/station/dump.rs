@@ -25,16 +25,13 @@ impl Nl80211StationDumpRequest {
         self,
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
     {
-        let Self {
-            mut handle,
-            if_index,
-        } = self;
+        let Self { handle, if_index } = self;
 
         let nl80211_msg = Nl80211Message::new(
             Nl80211Command::GetStation,
             vec![Nl80211Attr::IfIndex(if_index)],
         );
 
-        nl80211_execute(&mut handle, nl80211_msg, STATION_DUMP_FLAGS).await
+        nl80211_execute(&handle, nl80211_msg, STATION_DUMP_FLAGS).await
     }
 }

@@ -26,10 +26,7 @@ impl Nl80211InterfaceGetRequest {
         self,
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
     {
-        let Nl80211InterfaceGetRequest {
-            mut handle,
-            attributes,
-        } = self;
+        let Nl80211InterfaceGetRequest { handle, attributes } = self;
 
         let mut flags = NLM_F_REQUEST;
         if attributes.is_empty() {
@@ -39,6 +36,6 @@ impl Nl80211InterfaceGetRequest {
         let nl80211_msg =
             Nl80211Message::new(Nl80211Command::GetInterface, attributes);
 
-        nl80211_execute(&mut handle, nl80211_msg, flags).await
+        nl80211_execute(&handle, nl80211_msg, flags).await
     }
 }
