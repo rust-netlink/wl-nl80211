@@ -8,10 +8,7 @@ use crate::{
 };
 
 fn emit_new_key_attributes(attributes: Vec<Nl80211Attr>) -> Vec<u8> {
-    let msg = Nl80211Message {
-        cmd: Nl80211Command::NewKey,
-        attributes,
-    };
+    let msg = Nl80211Message::new(Nl80211Command::NewKey, attributes);
     let mut buf = Vec::new();
     msg.emit(&mut buf).unwrap();
     buf

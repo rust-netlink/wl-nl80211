@@ -74,7 +74,7 @@ fn test_associate_wpa2_builder() {
         .frequency(FREQ_MHZ)
         .ssid(TEST_SSID)
         .ie(ie.clone())
-        .wpa_versions(Nl80211WpaVersions::WPA2)
+        .wpa_versions(Nl80211WpaVersions::Wpa2)
         .ciphers_pairwise(vec![Ieee80211CipherSuite::Ccmp128])
         .cipher_group(Ieee80211CipherSuite::Ccmp128)
         .akm_suites(vec![Ieee80211AkmSuite::Psk])
@@ -89,15 +89,14 @@ fn test_associate_wpa2_builder() {
     assert!(attrs.contains(&Nl80211Attr::Ssid(Nl80211Ssid::from(TEST_SSID))));
     assert!(attrs.contains(&Nl80211Attr::Ie(ie)));
     assert!(
-        attrs.contains(&Nl80211Attr::WpaVersions(Nl80211WpaVersions::WPA2))
+        attrs.contains(&Nl80211Attr::WpaVersions(Nl80211WpaVersions::Wpa2))
     );
-    assert!(attrs.contains(&Nl80211Attr::CiphersPairwise(vec![
+    assert!(attrs.contains(&Nl80211Attr::CipherSuitesPairwise(vec![
         Ieee80211CipherSuite::Ccmp128
     ])));
-    assert!(
-        attrs
-            .contains(&Nl80211Attr::CipherGroup(Ieee80211CipherSuite::Ccmp128))
-    );
+    assert!(attrs.contains(&Nl80211Attr::CipherSuiteGroup(
+        Ieee80211CipherSuite::Ccmp128
+    )));
     assert!(
         attrs.contains(&Nl80211Attr::AkmSuites(vec![Ieee80211AkmSuite::Psk]))
     );
@@ -118,7 +117,7 @@ fn test_associate_sae_builder() {
         .frequency(FREQ_MHZ)
         .ssid(TEST_SSID)
         .ie(ie.clone())
-        .wpa_versions(Nl80211WpaVersions::WPA3)
+        .wpa_versions(Nl80211WpaVersions::Wpa3)
         .ciphers_pairwise(vec![Ieee80211CipherSuite::Ccmp128])
         .cipher_group(Ieee80211CipherSuite::Ccmp128)
         .akm_suites(vec![Ieee80211AkmSuite::Sae])
@@ -131,7 +130,7 @@ fn test_associate_sae_builder() {
     assert!(attrs.contains(&Nl80211Attr::IfIndex(467)));
     assert!(attrs.contains(&Nl80211Attr::Ie(ie)));
     assert!(
-        attrs.contains(&Nl80211Attr::WpaVersions(Nl80211WpaVersions::WPA3))
+        attrs.contains(&Nl80211Attr::WpaVersions(Nl80211WpaVersions::Wpa3))
     );
     assert!(
         attrs.contains(&Nl80211Attr::AkmSuites(vec![Ieee80211AkmSuite::Sae]))

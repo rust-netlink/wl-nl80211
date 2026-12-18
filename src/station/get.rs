@@ -47,13 +47,13 @@ impl Nl80211StationGetRequest {
 }
 
 fn build_message(if_index: u32, mac_address: [u8; ETH_ALEN]) -> Nl80211Message {
-    Nl80211Message {
-        cmd: Nl80211Command::GetStation,
-        attributes: vec![
+    Nl80211Message::new(
+        Nl80211Command::GetStation,
+        vec![
             Nl80211Attr::IfIndex(if_index),
             Nl80211Attr::Mac(mac_address),
         ],
-    }
+    )
 }
 
 #[cfg(test)]

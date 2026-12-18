@@ -34,10 +34,7 @@ impl Nl80211InterfaceNewRequest {
 
         nl80211_execute(
             &mut handle,
-            Nl80211Message {
-                cmd: Nl80211Command::NewInterface,
-                attributes,
-            },
+            Nl80211Message::new(Nl80211Command::NewInterface, attributes),
             NLM_F_REQUEST,
         )
         .await

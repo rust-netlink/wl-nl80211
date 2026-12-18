@@ -61,10 +61,8 @@ impl Nl80211WiphyGetRequest {
             attributes.push(f);
         }
 
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::GetWiphy,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::GetWiphy, attributes);
 
         let flags = NLM_F_REQUEST | NLM_F_DUMP;
 

@@ -58,12 +58,12 @@ impl Nl80211AttrsBuilder<Nl80211Associate> {
 
     /// Unicast (pairwise) cipher suite(s).
     pub fn ciphers_pairwise(self, ciphers: Vec<Ieee80211CipherSuite>) -> Self {
-        self.replace(Nl80211Attr::CiphersPairwise(ciphers))
+        self.replace(Nl80211Attr::CipherSuitesPairwise(ciphers))
     }
 
     /// Group (broadcast/multicast) cipher suite.
     pub fn cipher_group(self, cipher: Ieee80211CipherSuite) -> Self {
-        self.replace(Nl80211Attr::CipherGroup(cipher))
+        self.replace(Nl80211Attr::CipherSuiteGroup(cipher))
     }
 
     /// Authentication and Key Management (AKM) suite(s).
@@ -76,7 +76,7 @@ impl Nl80211AttrsBuilder<Nl80211Associate> {
         if enable {
             self.replace(Nl80211Attr::Privacy)
         } else {
-            self.remove(Nl80211Attr::Privacy.kind())
+            self.remove(Nl80211Attr::Privacy.kind_bare())
         }
     }
 
@@ -92,7 +92,7 @@ impl Nl80211AttrsBuilder<Nl80211Associate> {
         if enable {
             self.replace(Nl80211Attr::ControlPortOverNl80211)
         } else {
-            self.remove(Nl80211Attr::ControlPortOverNl80211.kind())
+            self.remove(Nl80211Attr::ControlPortOverNl80211.kind_bare())
         }
     }
 
@@ -102,7 +102,7 @@ impl Nl80211AttrsBuilder<Nl80211Associate> {
         if enable {
             self.replace(Nl80211Attr::SocketOwner)
         } else {
-            self.remove(Nl80211Attr::SocketOwner.kind())
+            self.remove(Nl80211Attr::SocketOwner.kind_bare())
         }
     }
 
@@ -140,10 +140,8 @@ impl Nl80211AssociateRequest {
             attributes,
         } = self;
 
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::Associate,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::Associate, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
         nl80211_execute(&mut handle, nl80211_msg, flags).await

@@ -5,8 +5,9 @@ use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
 use netlink_packet_generic::GenlMessage;
 
 use crate::{
+    Ieee80211CapabilityInfo, Ieee80211ElementHeCap, Ieee80211ElementHtCap,
     Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command, Nl80211Error,
-    Nl80211Handle, Nl80211Message, Nl80211StationFlagUpdate, nl80211_execute,
+    Nl80211Handle, Nl80211Message, Nl80211StaFlagUpdate, nl80211_execute,
 };
 
 macro_rules! station_builder {
@@ -52,10 +53,7 @@ macro_rules! station_builder {
                 } = self;
                 nl80211_execute(
                     &mut handle,
-                    Nl80211Message {
-                        cmd: $cmd,
-                        attributes,
-                    },
+                    Nl80211Message::new($cmd, attributes),
                     NLM_F_REQUEST | NLM_F_ACK,
                 )
                 .await
@@ -84,11 +82,13 @@ macro_rules! station_params_builder {
 
             /// Station capabilities (`NL80211_ATTR_STA_CAPABILITY`).
             pub fn capability(self, capability: u16) -> Self {
-                self.replace(Nl80211Attr::StaCapability(capability))
+                self.replace(Nl80211Attr::StaCapability(
+                    Ieee80211CapabilityInfo::from_bits_retain(capability),
+                ))
             }
 
             /// Station flags mask/set (`NL80211_ATTR_STA_FLAGS2`).
-            pub fn flags2(self, update: Nl80211StationFlagUpdate) -> Self {
+            pub fn flags2(self, update: Nl80211StaFlagUpdate) -> Self {
                 self.replace(Nl80211Attr::StaFlags2(update))
             }
 
@@ -109,13 +109,19 @@ macro_rules! station_params_builder {
             }
 
             /// HT Capabilities element body (`NL80211_ATTR_HT_CAPABILITY`).
-            pub fn ht_capability(self, capabilities: Vec<u8>) -> Self {
+            pub fn ht_capability(
+                self,
+                capabilities: Ieee80211ElementHtCap,
+            ) -> Self {
                 self.replace(Nl80211Attr::HtCapability(capabilities))
             }
 
             /// HE Capabilities element body without the Element ID Extension
             /// octet (`NL80211_ATTR_HE_CAPABILITY`).
-            pub fn he_capability(self, capabilities: Vec<u8>) -> Self {
+            pub fn he_capability(
+                self,
+                capabilities: Ieee80211ElementHeCap,
+            ) -> Self {
                 self.replace(Nl80211Attr::HeCapability(capabilities))
             }
         }

@@ -28,9 +28,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tokio::spawn(connection);
 
     let _ = tokio::time::timeout(Duration::from_secs(duration), async {
-        while let Some((msg, _)) = messages.next().await {
-            if let Ok(event) = Nl80211Event::parse(msg) {
-                println!("{event:?}");
+        while let Some(item) = messages.next().await {
+            match item {
+                Ok((msg, _)) => {
+                    if let Ok(event) = Nl80211Event::parse(msg) {
+                        println!("{event:?}");
+                    }
+                }
+                Err(err) => {
+                    eprintln!("netlink connection terminated: {err}");
+                    break;
+                }
             }
         }
     })

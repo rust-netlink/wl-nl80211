@@ -5,8 +5,8 @@ use netlink_packet_core::{EthernetProtocol, NLM_F_ACK, NLM_F_REQUEST, Nla};
 use netlink_packet_generic::GenlMessage;
 
 use crate::{
-    Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command, Nl80211Error,
-    Nl80211Handle, Nl80211Message, nl80211_execute,
+    Ieee80211FrameType, Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command,
+    Nl80211Error, Nl80211Handle, Nl80211Message, nl80211_execute,
 };
 
 /// Helper to build the attribute list for a `NL80211_CMD_FRAME` request, used
@@ -66,10 +66,8 @@ impl Nl80211FrameRequest {
             attributes,
         } = self;
 
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::Frame,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::Frame, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
         nl80211_execute(&mut handle, nl80211_msg, flags).await
@@ -100,8 +98,8 @@ impl Nl80211RegisterFrame {
 impl Nl80211AttrsBuilder<Nl80211RegisterFrame> {
     /// IEEE 802.11 frame control type/subtype field to register for (e.g.
     /// `0x00b0` for a Management/Authentication frame).
-    pub fn frame_type(self, frame_type: u16) -> Self {
-        self.replace(Nl80211Attr::FrameType(frame_type))
+    pub fn frame_type(self, frame_type: impl Into<Ieee80211FrameType>) -> Self {
+        self.replace(Nl80211Attr::FrameType(frame_type.into()))
     }
 
     /// Byte prefix that received frames must match. An empty match registers
@@ -134,10 +132,8 @@ impl Nl80211RegisterFrameRequest {
             attributes,
         } = self;
 
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::RegisterFrame,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::RegisterFrame, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
         nl80211_execute(&mut handle, nl80211_msg, flags).await
@@ -182,7 +178,7 @@ impl Nl80211AttrsBuilder<Nl80211ControlPortFrame> {
         if enable {
             self.replace(Nl80211Attr::ControlPortNoEncrypt)
         } else {
-            self.remove(Nl80211Attr::ControlPortNoEncrypt.kind())
+            self.remove(Nl80211Attr::ControlPortNoEncrypt.kind_bare())
         }
     }
 }
@@ -214,10 +210,8 @@ impl Nl80211ControlPortFrameRequest {
             attributes,
         } = self;
 
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::ControlPortFrame,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::ControlPortFrame, attributes);
         let flags = NLM_F_REQUEST | NLM_F_ACK;
 
         nl80211_execute(&mut handle, nl80211_msg, flags).await

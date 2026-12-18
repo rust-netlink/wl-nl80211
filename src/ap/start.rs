@@ -5,9 +5,10 @@ use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
 use netlink_packet_generic::GenlMessage;
 
 use crate::{
-    Ieee80211AkmSuite, Ieee80211CipherSuite, Nl80211Attr, Nl80211AttrsBuilder,
-    Nl80211AuthType, Nl80211Command, Nl80211Error, Nl80211Handle,
-    Nl80211Message, Nl80211WpaVersions, nl80211_execute,
+    Ieee80211AkmSuite, Ieee80211CipherSuite, Nl80211ApSettingsFlags,
+    Nl80211Attr, Nl80211AttrsBuilder, Nl80211AuthType, Nl80211Command,
+    Nl80211Error, Nl80211Handle, Nl80211HiddenSsid, Nl80211Message,
+    Nl80211WpaVersions, nl80211_execute,
 };
 
 /// `NL80211_HIDDEN_SSID_NOT_IN_USE`.
@@ -61,8 +62,8 @@ impl Nl80211AttrsBuilder<Nl80211StartAp> {
     }
 
     /// Hidden SSID mode, one of the `NL80211_HIDDEN_SSID_*` constants.
-    pub fn hidden_ssid(self, mode: u32) -> Self {
-        self.replace(Nl80211Attr::HiddenSsid(mode))
+    pub fn hidden_ssid(self, mode: impl Into<Nl80211HiddenSsid>) -> Self {
+        self.replace(Nl80211Attr::HiddenSsid(mode.into()))
     }
 
     /// Mark the BSS as privacy enabled (encrypted).
@@ -91,12 +92,12 @@ impl Nl80211AttrsBuilder<Nl80211StartAp> {
 
     /// Pairwise cipher suites supported by the BSS.
     pub fn ciphers_pairwise(self, suites: Vec<Ieee80211CipherSuite>) -> Self {
-        self.replace(Nl80211Attr::CiphersPairwise(suites))
+        self.replace(Nl80211Attr::CipherSuitesPairwise(suites))
     }
 
     /// Group cipher suite used by the BSS.
     pub fn cipher_group(self, suite: Ieee80211CipherSuite) -> Self {
-        self.replace(Nl80211Attr::CipherGroup(suite))
+        self.replace(Nl80211Attr::CipherSuiteGroup(suite))
     }
 
     /// Additional information elements appended to beacons.
@@ -135,7 +136,9 @@ impl Nl80211AttrsBuilder<Nl80211StartAp> {
 
     /// AP settings flags (`NL80211_ATTR_AP_SETTINGS_FLAGS`).
     pub fn ap_settings_flags(self, flags: u32) -> Self {
-        self.replace(Nl80211Attr::ApSettingsFlags(flags))
+        self.replace(Nl80211Attr::ApSettingsFlags(
+            Nl80211ApSettingsFlags::from_bits_retain(flags),
+        ))
     }
 
     /// Basic rates for the BSS.
@@ -174,10 +177,7 @@ impl Nl80211StartApRequest {
         } = self;
         nl80211_execute(
             &mut handle,
-            Nl80211Message {
-                cmd: Nl80211Command::StartAp,
-                attributes,
-            },
+            Nl80211Message::new(Nl80211Command::StartAp, attributes),
             NLM_F_REQUEST | NLM_F_ACK,
         )
         .await
@@ -220,10 +220,7 @@ impl Nl80211StopApRequest {
         } = self;
         nl80211_execute(
             &mut handle,
-            Nl80211Message {
-                cmd: Nl80211Command::StopAp,
-                attributes,
-            },
+            Nl80211Message::new(Nl80211Command::StopAp, attributes),
             NLM_F_REQUEST | NLM_F_ACK,
         )
         .await

@@ -5,8 +5,8 @@ use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
 use netlink_packet_generic::GenlMessage;
 
 use crate::{
-    Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command, Nl80211Error,
-    Nl80211Handle, Nl80211Message, nl80211_execute,
+    Ieee80211Pmkid, Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command,
+    Nl80211Error, Nl80211Handle, Nl80211Message, nl80211_execute,
 };
 
 /// Helper to build the attribute list for the driver PMKSA cache commands
@@ -28,7 +28,7 @@ impl Nl80211Pmksa {
 
 impl Nl80211AttrsBuilder<Nl80211Pmksa> {
     /// The 16-octet PMKID of the cache entry.
-    pub fn pmkid(self, pmkid: Vec<u8>) -> Self {
+    pub fn pmkid(self, pmkid: Ieee80211Pmkid) -> Self {
         self.replace(Nl80211Attr::Pmkid(pmkid))
     }
 
@@ -80,10 +80,8 @@ impl Nl80211SetPmksaRequest {
             mut handle,
             attributes,
         } = self;
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::SetPmksa,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::SetPmksa, attributes);
         nl80211_execute(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }
@@ -111,10 +109,8 @@ impl Nl80211DelPmksaRequest {
             mut handle,
             attributes,
         } = self;
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::DelPmksa,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::DelPmksa, attributes);
         nl80211_execute(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }
@@ -143,10 +139,8 @@ impl Nl80211FlushPmksaRequest {
             mut handle,
             attributes,
         } = self;
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::FlushPmksa,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::FlushPmksa, attributes);
         nl80211_execute(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }
@@ -195,10 +189,8 @@ impl Nl80211SetPmkRequest {
             mut handle,
             attributes,
         } = self;
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::SetPmk,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::SetPmk, attributes);
         nl80211_execute(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }
@@ -227,10 +219,8 @@ impl Nl80211DelPmkRequest {
             mut handle,
             attributes,
         } = self;
-        let nl80211_msg = Nl80211Message {
-            cmd: Nl80211Command::DelPmk,
-            attributes,
-        };
+        let nl80211_msg =
+            Nl80211Message::new(Nl80211Command::DelPmk, attributes);
         nl80211_execute(&mut handle, nl80211_msg, NLM_F_REQUEST | NLM_F_ACK)
             .await
     }

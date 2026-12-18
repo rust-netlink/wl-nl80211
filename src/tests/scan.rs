@@ -39,12 +39,12 @@ fn test_sched_scan_builder_socket_owner() {
                 Nl80211Ssid::default(),
                 Nl80211Ssid::from("WifiRefTest"),
             ]),
-            Nl80211Attr::SocketOwner,
             Nl80211Attr::SchedScanMatch(vec![Nl80211SchedScanMatch(vec![
                 Nl80211SchedScanMatchAttr::Ssid(Nl80211Ssid::from(
                     "WifiRefTest"
                 )),
             ])]),
+            Nl80211Attr::SocketOwner,
             Nl80211Attr::SchedScanPlans(vec![Nl80211SchedScanPlan(vec![
                 Nl80211SchedScanPlanAttr::Interval(10),
             ])]),
@@ -54,6 +54,23 @@ fn test_sched_scan_builder_socket_owner() {
     let mut buf = Vec::new();
     Nl80211Attr::SocketOwner.emit(&mut buf).unwrap();
     assert_eq!(buf, vec![0x04, 0x00, 0xcc, 0x00]);
+}
+
+// Passive scanning removes the nested `NL80211_ATTR_SCAN_SSIDS` attribute;
+// active scanning restores the wildcard SSID.
+#[test]
+fn test_passive_scan_ssids() {
+    assert_eq!(
+        vec![Nl80211Attr::IfIndex(4)],
+        Nl80211Scan::new(4).passive(true).build()
+    );
+    assert_eq!(
+        vec![
+            Nl80211Attr::IfIndex(4),
+            Nl80211Attr::ScanSsids(vec![Nl80211Ssid::default()]),
+        ],
+        Nl80211Scan::new(4).passive(false).build()
+    );
 }
 
 // Emit and re-parse a `NL80211_CMD_START_SCHED_SCAN` built with
@@ -74,10 +91,7 @@ fn test_sched_scan_builder_message_round_trip() {
             cmd: NL80211_CMD_START_SCHED_SCAN,
             version: 0,
         },
-        Nl80211Message {
-            cmd: Nl80211Command::StartSchedScan,
-            attributes,
-        },
+        Nl80211Message::new(Nl80211Command::StartSchedScan, attributes),
         family_id,
     );
 

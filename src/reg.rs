@@ -73,10 +73,7 @@ impl Nl80211RegGetRequest {
         }
         nl80211_execute(
             &mut handle,
-            Nl80211Message {
-                cmd: Nl80211Command::GetReg,
-                attributes,
-            },
+            Nl80211Message::new(Nl80211Command::GetReg, attributes),
             NLM_F_REQUEST | NLM_F_DUMP,
         )
         .await
@@ -107,10 +104,7 @@ impl Nl80211RegSetRequest {
         } = self;
         nl80211_execute(
             &mut handle,
-            Nl80211Message {
-                cmd: Nl80211Command::ReqSetReg,
-                attributes,
-            },
+            Nl80211Message::new(Nl80211Command::ReqSetReg, attributes),
             NLM_F_REQUEST | NLM_F_ACK,
         )
         .await

@@ -34,10 +34,7 @@ impl Nl80211InterfaceVendorRequest {
 
         nl80211_execute(
             &mut handle,
-            Nl80211Message {
-                cmd: Nl80211Command::Vendor,
-                attributes,
-            },
+            Nl80211Message::new(Nl80211Command::Vendor, attributes),
             NLM_F_REQUEST | NLM_F_ACK,
         )
         .await

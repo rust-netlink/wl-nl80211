@@ -20,19 +20,18 @@ crate-type = ["lib"]
 [features]
 default = ["tokio_socket"]
 tokio_socket = ["netlink-proto/tokio_socket"]
-smol_socket = ["netlink-proto/smol_socket"]
+smol_socket = ["netlink-proto/async_io_socket"]
 
 [dependencies]
-futures-channel = { version = "0.3.17", default-features = false, features = ["std"] }
 futures-core = { version = "0.3.17", default-features = false, features = ["std"] }
 futures-util = { version = "0.3.17", default-features = false, features = ["std"] }
 log = "0.4.14"
-genetlink = { default-features = false, version = "1.0.0-rc2" }
-netlink-packet-core = { version = "1.0.0-rc2" }
-netlink-packet-generic = "1.0.0-rc2"
-netlink-packet-nl80211 = "1.0.0-rc1"
-netlink-proto = { default-features = false, version = "1.0.0-rc2" }
-netlink-sys = { version = "1.0.0-rc2" }
+genetlink = { default-features = false, version = "1.0.0-rc3" }
+netlink-packet-core = { version = "1.0.0" }
+netlink-packet-generic = "1.0.0-rc3"
+netlink-packet-nl80211 = "1.0.0-rc2"
+netlink-proto = { default-features = false, version = "1.0.0-rc4" }
+netlink-sys = { version = "1.0.0-rc3" }
 
 [dev-dependencies]
 env_logger = { version = "0.11.0", default-features = false }
@@ -79,7 +78,3 @@ required-features = ["tokio_socket"]
 [[example]]
 name = "nl80211_trigger_scan"
 required-features = ["tokio_socket"]
-
-# Upstream AP/regulatory/event attributes, not released yet.
-[patch.crates-io.netlink-packet-nl80211]
-git = "https://github.com/rust-netlink/netlink-packet-nl80211.git"

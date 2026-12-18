@@ -25,7 +25,7 @@ impl Nl80211AttrsBuilder<Nl80211Survey> {
         if value {
             self.replace(Nl80211Attr::SurveyRadioStats)
         } else {
-            self.remove(Nl80211Attr::SurveyRadioStats.kind())
+            self.remove(Nl80211Attr::SurveyRadioStats.kind_bare())
         }
     }
 }

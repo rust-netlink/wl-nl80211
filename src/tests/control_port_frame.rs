@@ -37,7 +37,7 @@ fn test_captured_control_port_frame_request() {
     ];
     assert_eq!(180, raw.len());
     let mut captured = parse_message_attributes(&raw[20..]);
-    captured.sort_by_key(|attr| attr.kind());
+    captured.sort_by_key(|attr| attr.kind_bare());
 
     // The EAPOL-Key M2 body carries the WPA2-PSK RSNE.
     let frame = captured
@@ -64,6 +64,6 @@ fn test_captured_control_port_frame_request() {
         .control_port_ethertype(EthernetProtocol::Pae)
         .control_port_no_encrypt(true)
         .build();
-    built.sort_by_key(|attr| attr.kind());
+    built.sort_by_key(|attr| attr.kind_bare());
     assert_eq!(captured, built);
 }

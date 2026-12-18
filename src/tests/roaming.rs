@@ -3,15 +3,15 @@
 use netlink_packet_core::{Emitable, NlasIterator, Parseable};
 
 use crate::{
-    Nl80211Associate, Nl80211Attr, Nl80211Command, Nl80211Message, Nl80211Pmk,
-    Nl80211Pmksa,
+    Ieee80211Pmkid, Nl80211Associate, Nl80211Attr, Nl80211Command,
+    Nl80211Message, Nl80211Pmk, Nl80211Pmksa,
 };
 
 fn emit_message_attributes(
     cmd: Nl80211Command,
     attributes: Vec<Nl80211Attr>,
 ) -> Vec<u8> {
-    let msg = Nl80211Message { cmd, attributes };
+    let msg = Nl80211Message::new(cmd, attributes);
     let mut buf = Vec::new();
     msg.emit(&mut buf).unwrap();
     buf
@@ -52,7 +52,7 @@ fn test_set_pmksa_builder() {
     let buf = emit_message_attributes(
         Nl80211Command::SetPmksa,
         Nl80211Pmksa::new(3)
-            .pmkid(vec![0x11; 16])
+            .pmkid(Ieee80211Pmkid([0x11; 16]))
             .mac([0x02, 0x00, 0x00, 0x00, 0x01, 0x00])
             .pmk(vec![0x22; 32])
             .pmk_lifetime(43200)
@@ -64,7 +64,7 @@ fn test_set_pmksa_builder() {
         vec![
             Nl80211Attr::IfIndex(3),
             Nl80211Attr::Mac([0x02, 0x00, 0x00, 0x00, 0x01, 0x00]),
-            Nl80211Attr::Pmkid(vec![0x11; 16]),
+            Nl80211Attr::Pmkid(Ieee80211Pmkid([0x11; 16])),
             Nl80211Attr::Pmk(vec![0x22; 32]),
             Nl80211Attr::PmkLifetime(43200),
             Nl80211Attr::PmkReauthThreshold(70),
@@ -79,7 +79,7 @@ fn test_del_pmksa_builder() {
     let buf = emit_message_attributes(
         Nl80211Command::DelPmksa,
         Nl80211Pmksa::new(3)
-            .pmkid(vec![0x11; 16])
+            .pmkid(Ieee80211Pmkid([0x11; 16]))
             .mac([0x02, 0x00, 0x00, 0x00, 0x01, 0x00])
             .build(),
     );
@@ -87,7 +87,7 @@ fn test_del_pmksa_builder() {
         vec![
             Nl80211Attr::IfIndex(3),
             Nl80211Attr::Mac([0x02, 0x00, 0x00, 0x00, 0x01, 0x00]),
-            Nl80211Attr::Pmkid(vec![0x11; 16]),
+            Nl80211Attr::Pmkid(Ieee80211Pmkid([0x11; 16])),
         ],
         parse_message_attributes(&buf)
     );

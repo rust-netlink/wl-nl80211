@@ -102,7 +102,7 @@ impl Nl80211AttrsBuilder<Nl80211Scan> {
     ///    SSID
     pub fn passive(self, value: bool) -> Self {
         if value {
-            self.remove(Nl80211Attr::ScanSsids(Vec::new()).kind())
+            self.remove(Nl80211Attr::ScanSsids(Vec::new()).kind_bare())
         } else {
             self.replace(Nl80211Attr::ScanSsids(vec![Nl80211Ssid::default()]))
         }
