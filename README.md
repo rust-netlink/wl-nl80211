@@ -14,18 +14,24 @@ crate and re-exported here for compatibility.
 
 - Interface operations, including dump, create, delete, configure, and
   vendor commands.
-- Wiphy dump and configuration operations.
-- Scan triggering, scan result dumps, and scheduled scan management.
-- Station dumps, survey dumps, and access point station management.
+- Wiphy dump and configuration operations, plus parsed wiphy capabilities.
+- Scan triggering, scan result dumps, scheduled scan management, and parsed
+  scan configurations and BSS results.
+- Station dumps, targeted station gets, survey dumps, and access point
+  station management.
 - Authentication, association, connect and disconnect, external
-  authentication, frame registration, control-port frames, and PMKSA
-  management.
-- Access point start and stop operations.
-- CQM, key installation, rekey offload, and WoWLAN requests.
+  authentication, frame registration, control-port frames, PMKSA
+  management, and parsed connection configurations.
+- Access point start and stop operations, AP isolation, and station HT/HE
+  capabilities.
+- Regulatory-domain management, DFS radar detection, and station MAC ACLs.
+- CQM, `NEW_KEY` and `SET_KEY`, rekey offload, and WoWLAN requests.
 - Multicast subscriptions for config, scan, regulatory, MLME, vendor, NAN,
-  and testmode events.
+  and testmode events, with typed disconnect, radar, regulatory, station
+  deletion, and connection events.
 - Typed attribute construction with `Nl80211AttrsBuilder`, including
   replace, append, remove, and sorted output.
+- Parsed interface and key configuration models with validating builders.
 - Asynchronous sockets for Tokio through the default `tokio_socket`
   feature, or runtimes that drive `async-io` through the `async_io` feature.
 - Re-exports of `genetlink`, the netlink packet and protocol crates, and
@@ -40,7 +46,7 @@ Add the crate and the dependencies used by this example:
 [dependencies]
 futures-util = "0.3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
-wl-nl80211 = "1.0.0-rc1"
+wl-nl80211 = "1.0.0-rc2"
 ```
 
 The default feature uses a Tokio socket. The following program dumps all
@@ -69,7 +75,7 @@ default features and enable `async_io`:
 
 ```toml
 [dependencies]
-wl-nl80211 = { version = "1.0.0-rc1", default-features = false, features = ["async_io"] }
+wl-nl80211 = { version = "1.0.0-rc2", default-features = false, features = ["async_io"] }
 ```
 
 Use `new_connection_with_socket()` and

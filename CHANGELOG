@@ -1,4 +1,88 @@
 # Changelog
+## [1.0.0-rc2] - 2026-12-18
+### Breaking changes
+ - Rename the `smol_socket` feature to `async_io`, which forwards to
+   `netlink-proto`'s `async_io_socket` feature. (ea041c7)
+ - Upgrade `genetlink` and `netlink-proto` to `1.0.0-rc4`,
+   `netlink-packet-nl80211`, `netlink-packet-generic`, and `netlink-sys` to
+   `1.0.0-rc3`, and `netlink-packet-core` to `1.0.0`. Follow the updated
+   packet re-exports, including the `Nl80211Sta*`, `Nl80211Iftype`, and
+   `Nl80211TxqStats` names, and return `NetlinkUnsolicitedStream` from
+   connection constructors. (7fa5ae1, add19af)
+ - Return `Result<(), Nl80211Error>` from ACK-only mutating request
+   `execute()` methods and drain responses so kernel errors are surfaced.
+   Get, dump, and data-bearing requests retain their stream API. (c9328c7)
+ - Make `new_multicast_connection()` and
+   `new_multicast_connection_with_socket()` async. (46434e6)
+ - Split station retrieval into `dump()` returning
+   `Nl80211StationDumpRequest` and `get(if_index, mac)` returning
+   `Nl80211StationGetRequest`. Targeted gets use `NLM_F_REQUEST` without
+   `NLM_F_DUMP`. (a4cbc7c)
+ - Change `Nl80211Event::Disconnect` to carry
+   `Nl80211EventDisconnect { reason, from_ap }`, and replace the
+   re-exported `Nl80211CqmRssiEvent` with non-exhaustive
+   `Nl80211EventCqmRssi`. (8176988, 7fa5ae1, 8dc6304)
+ - Change `Nl80211Error::NetlinkError` from a tuple variant to a struct
+   variant carrying the kernel `error` and an optional redacted triggering
+   `request`. (3b848d6)
+ - Make the constructors for `Nl80211InterfaceNewRequest`,
+   `Nl80211InterfaceDeleteRequest`, and `Nl80211InterfaceVendorRequest`
+   crate-private. (7c5a764)
+
+### New features
+ - connect: Add `Nl80211ConnectParsed` to parse and build `CONNECT`,
+   `AUTHENTICATE`, and `ASSOCIATE`, centralize WPA3 MFP, AKM/cipher,
+   control-port, and socket-owner validation, and expose
+   `connect_parsed()`, `authenticate_parsed()`, and
+   `associate_parsed()`. (0be1e1c)
+ - iface: Add `Nl80211IfaceParsed` for parsing interface replies and
+   building `SET_INTERFACE`, `NEW_INTERFACE`, and transmit-power requests,
+   with `get_by_name()` and `set_parsed()`. (ca4225d)
+ - bss, scan: Add `Nl80211BssParsed` and `Nl80211ScanParsed` for rebuildable
+   scan results and validated trigger and scheduled-scan requests, including
+   wiphy-limit checks, `dump_parsed()`, and parsed trigger and schedule handle
+   verbs. (4a9a342, 695db99)
+ - wiphy: Add `Nl80211WiphyParsed` to model capabilities and scan limits,
+   coalesce split dump chunks per wiphy, and expose
+   `coalesce_messages()`, `execute_parsed()`, and `get_parsed()`.
+   (a9040c3, 0199e64)
+ - key: Add `Nl80211KeyParsed` with key validation,
+   `Nl80211SetKeyRequest`, `set_key()`, and `set_key_parsed()`, plus key
+   builder controls for default, mode, and beacon keys on
+   `Nl80211KeyRequestBuilder`. (2e3510c, 79ae436, b83cf6e, e06d138)
+ - ap, reg: Add `Nl80211MacAcl`, `Nl80211RadarDetect`, `Nl80211RegHandle`,
+   and `Nl80211Reg` builders, requests, and handles for MAC ACLs, DFS radar
+   detection, regulatory get/set, AP isolation, and station HT/HE
+   capabilities.
+   (e06d138, deec9b9)
+ - event: Expose AP-initiated disconnect state and classify radar,
+   regulatory, per-wiphy regulatory, and station-deletion notifications
+   with typed payloads. (8176988)
+ - handle: Allow wrapping existing `GenetlinkHandle` and
+   `ConnectionHandle<RawGenlMessage>` values through `From`, accept `&self`
+   in raw `request()` calls, and derive `Debug` and `Clone` consistently on
+   handles and requests. (69f4962, 4c81365, 4ecb5a4, 41394d1)
+ - error: Add non-exhaustive `ErrorKind`, `Nl80211Error::kind()`,
+   `invalid_input()`, `netlink_message()`, `From<DecodeError>`, and
+   reachable wrapped error sources, along with `InvalidInput` and `NotFound`
+   variants. (3b848d6, 46434e6, eba2165)
+
+### Bug fixes
+ - builder: Make `ssid()` replace an existing SSID instead of emitting
+   duplicates, preserve append order for attributes of the same kind, and
+   match attributes by bare NLA kind. (7fa5ae1, 4812f25, e78fd31)
+ - multicast: Delegate group discovery and membership setup to
+   `genetlink`, fixing missing-group handling, control-message errors, and
+   socket setup by reusing its implementation. (46434e6)
+ - error: Preserve the real failure kind and a redacted structured request
+   when reporting netlink and request errors. (3b848d6)
+ - event: Use packet-crate helpers for frame reason extraction and
+   Association Response IE emission instead of parsing or emitting raw
+   802.11 bytes locally. (eee3c1c)
+ - packet: Pick up `netlink-packet-nl80211` fixes for nested scan SSID
+   attributes, signed PSD and station-signal fields, and station flag
+   updates. (7fa5ae1, add19af)
+
 ## [1.0.0-rc1] - 2026-12-02
 ### Breaking changes
  - Move nl80211 command, attribute, frame, and IEEE 802.11 packet parsing
