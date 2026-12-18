@@ -19,6 +19,15 @@ use crate::{
 };
 
 #[test]
+fn nl80211_handle_wraps_existing_connections() {
+    let _: fn(genl::GenetlinkHandle) -> crate::Nl80211Handle =
+        crate::Nl80211Handle::from;
+    let _: fn(
+        proto::ConnectionHandle<genl::RawGenlMessage>,
+    ) -> crate::Nl80211Handle = crate::Nl80211Handle::from;
+}
+
+#[test]
 fn public_dependency_paths_are_reexported() {
     let _ = type_name::<genl::RawGenlMessage>();
     let _ = type_name::<packet_nl80211::Nl80211Message>();
