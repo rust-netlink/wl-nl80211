@@ -29,9 +29,11 @@ impl Nl80211Key {
             cipher: Ieee80211CipherSuite::Ccmp128,
             seq: None,
             key_type: None,
+            default: false,
             default_mgmt: false,
             default_beacon: false,
             default_types: Vec::new(),
+            key_mode: None,
         }
     }
 
@@ -112,9 +114,11 @@ pub struct Nl80211KeyRequestBuilder {
     cipher: Ieee80211CipherSuite,
     seq: Option<Vec<u8>>,
     key_type: Option<Nl80211KeyType>,
+    default: bool,
     default_mgmt: bool,
     default_beacon: bool,
     default_types: Vec<Nl80211KeyDefaultType>,
+    key_mode: Option<u8>,
 }
 
 impl Nl80211KeyRequestBuilder {
@@ -154,6 +158,13 @@ impl Nl80211KeyRequestBuilder {
         self
     }
 
+    /// Mark the key as the default key for its traffic type
+    /// (`NL80211_KEY_DEFAULT`).
+    pub fn default(mut self, enable: bool) -> Self {
+        self.default = enable;
+        self
+    }
+
     /// Mark the key as the default management-frame (BIP) key
     /// (`NL80211_KEY_DEFAULT_MGMT`), used when installing the IGTK.
     pub fn default_mgmt(mut self, enable: bool) -> Self {
@@ -177,6 +188,12 @@ impl Nl80211KeyRequestBuilder {
         self
     }
 
+    /// Key mode (`NL80211_KEY_MODE`), see kernel `enum nl80211_key_mode`.
+    pub fn key_mode(mut self, mode: u8) -> Self {
+        self.key_mode = Some(mode);
+        self
+    }
+
     /// Build the attribute list for a `NL80211_CMD_NEW_KEY` request.
     pub fn build(self) -> Vec<Nl80211Attr> {
         let cipher = u32::from(self.cipher);
@@ -191,6 +208,9 @@ impl Nl80211KeyRequestBuilder {
         if let Some(key_type) = self.key_type {
             key.push(Nl80211KeyAttr::Type(key_type));
         }
+        if self.default {
+            key.push(Nl80211KeyAttr::Default);
+        }
         if self.default_mgmt {
             key.push(Nl80211KeyAttr::DefaultMgmt);
         }
@@ -199,6 +219,9 @@ impl Nl80211KeyRequestBuilder {
         }
         if !self.default_types.is_empty() {
             key.push(Nl80211KeyAttr::DefaultTypes(self.default_types));
+        }
+        if let Some(mode) = self.key_mode {
+            key.push(Nl80211KeyAttr::Mode(mode));
         }
         let mut attributes = vec![Nl80211Attr::IfIndex(self.if_index)];
         if let Some(mac) = self.mac {
