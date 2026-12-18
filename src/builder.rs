@@ -67,6 +67,22 @@ impl<T> Nl80211AttrsBuilder<T> {
     }
 
     pub fn ssid(self, ssid: impl Into<Nl80211Ssid>) -> Self {
-        self.append(Nl80211Attr::Ssid(ssid.into()))
+        self.replace(Nl80211Attr::Ssid(ssid.into()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Nl80211Attr;
+
+    #[test]
+    fn ssid_replaces_existing_ssid() {
+        let attrs = Nl80211AttrsBuilder::<()>::new()
+            .ssid("first")
+            .ssid("second")
+            .build();
+
+        assert_eq!(vec![Nl80211Attr::Ssid(Nl80211Ssid::from("second"))], attrs);
     }
 }
