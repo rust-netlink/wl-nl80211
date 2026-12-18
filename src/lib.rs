@@ -81,7 +81,7 @@ pub use self::iface::{
 pub use self::key_request::{
     Nl80211Key, Nl80211KeyRequest, Nl80211KeyRequestBuilder,
 };
-pub use self::parsed::Nl80211ConnectParsed;
+pub use self::parsed::{Nl80211ConnectParsed, Nl80211IfaceParsed};
 pub use self::reg::{
     Nl80211Reg, Nl80211RegGetRequest, Nl80211RegHandle, Nl80211RegSetRequest,
 };
@@ -176,11 +176,11 @@ pub use netlink_packet_nl80211::{
     Nl80211SchedScanPlan, Nl80211SchedScanPlanAttr, Nl80211Ssid,
     Nl80211StaBssParam, Nl80211StaFlagUpdate, Nl80211StaFlags, Nl80211StaInfo,
     Nl80211SurveyInfo, Nl80211TidStats, Nl80211TidStatsEntry,
-    Nl80211TimeoutReason, Nl80211TxqStats, Nl80211UseMfp, Nl80211WmmRule,
-    Nl80211WowlanNetDetectMatch, Nl80211WowlanTcpAttr, Nl80211WowlanTcpDataSeq,
-    Nl80211WowlanTcpDataToken, Nl80211WowlanTcpDataTokenFeature,
-    Nl80211WowlanTcpSupport, Nl80211WowlanTrigger, Nl80211WowlanTriggerSupport,
-    Nl80211WpaVersions,
+    Nl80211TimeoutReason, Nl80211TxPowerSetting, Nl80211TxqStats,
+    Nl80211UseMfp, Nl80211WmmRule, Nl80211WowlanNetDetectMatch,
+    Nl80211WowlanTcpAttr, Nl80211WowlanTcpDataSeq, Nl80211WowlanTcpDataToken,
+    Nl80211WowlanTcpDataTokenFeature, Nl80211WowlanTcpSupport,
+    Nl80211WowlanTrigger, Nl80211WowlanTriggerSupport, Nl80211WpaVersions,
 };
 
 pub(crate) use self::handle::nl80211_execute;

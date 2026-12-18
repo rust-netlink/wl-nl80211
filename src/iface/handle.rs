@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: MIT
 
+use futures_util::TryStreamExt;
+
+use crate::parsed::validate_ifname;
 use crate::{
-    Nl80211Attr, Nl80211AttrsBuilder, Nl80211Handle, Nl80211Iftype,
+    Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command, Nl80211Error,
+    Nl80211Handle, Nl80211IfaceParsed, Nl80211Iftype,
     Nl80211InterfaceDeleteRequest, Nl80211InterfaceGetRequest,
     Nl80211InterfaceNewRequest, Nl80211InterfaceSetRequest,
-    Nl80211InterfaceVendorRequest,
+    Nl80211InterfaceVendorRequest, Nl80211WiphySetRequest,
 };
 
+#[derive(Debug, Clone)]
 pub struct Nl80211InterfaceHandle(Nl80211Handle);
 
 #[derive(Debug)]
@@ -88,6 +93,66 @@ impl Nl80211InterfaceHandle {
         attributes: Vec<Nl80211Attr>,
     ) -> Nl80211InterfaceSetRequest {
         Nl80211InterfaceSetRequest::new(self.0.clone(), attributes)
+    }
+
+    /// Retrieve one interface by name.
+    ///
+    /// The kernel only addresses `NL80211_CMD_GET_INTERFACE` by interface
+    /// index or wdev id, so this dumps the interfaces and matches
+    /// `NL80211_ATTR_IFNAME`.
+    pub async fn get_by_name(
+        &self,
+        if_name: &str,
+    ) -> Result<Nl80211IfaceParsed, Nl80211Error> {
+        validate_ifname("if_name", if_name)?;
+        let mut stream = self.get(Vec::new()).execute().await;
+        while let Some(msg) = stream.try_next().await? {
+            let parsed = Nl80211IfaceParsed::from(&msg.payload);
+            if parsed.if_name.as_deref() == Some(if_name) {
+                return Ok(parsed);
+            }
+        }
+        Err(Nl80211Error::NotFound(format!(
+            "wireless interface `{if_name}` not found"
+        )))
+    }
+
+    /// Apply the interface configuration.
+    ///
+    /// `NL80211_CMD_SET_INTERFACE` applies the interface type and 4-address
+    /// mode. When a transmit power setting or level is present, a following
+    /// `NL80211_CMD_SET_WIPHY` applies it. The MAC address is only used by
+    /// `NL80211_CMD_NEW_INTERFACE` and is not changed on an existing
+    /// interface.
+    pub async fn set_parsed(
+        &self,
+        parsed: Nl80211IfaceParsed,
+    ) -> Result<(), Nl80211Error> {
+        let set_iface = parsed.build(Nl80211Command::SetInterface)?;
+        let set_wiphy = if parsed.tx_power_setting.is_some()
+            || parsed.tx_power_level.is_some()
+        {
+            Some(parsed.build(Nl80211Command::SetWiphy)?)
+        } else {
+            None
+        };
+
+        let mut stream = Nl80211InterfaceSetRequest::new(
+            self.0.clone(),
+            set_iface.attributes,
+        )
+        .execute()
+        .await;
+        while stream.try_next().await?.is_some() {}
+
+        if let Some(msg) = set_wiphy {
+            let mut stream =
+                Nl80211WiphySetRequest::new(self.0.clone(), msg.attributes)
+                    .execute()
+                    .await;
+            while stream.try_next().await?.is_some() {}
+        }
+        Ok(())
     }
 
     /// Add a new wireless interface.
