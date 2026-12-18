@@ -53,6 +53,11 @@ impl From<Nl80211MulticastGroup> for GenlMulticastGroup {
     }
 }
 
+/// Create a new nl80211 connection using the default Tokio socket.
+///
+/// Returns the connection future, an [`Nl80211Handle`] for sending requests,
+/// and the stream of unsolicited messages. Spawn or await the connection
+/// future for requests to be processed.
 #[cfg(feature = "tokio_socket")]
 #[allow(clippy::type_complexity)]
 pub fn new_connection() -> Result<
@@ -95,6 +100,10 @@ pub async fn new_multicast_connection(
     new_multicast_connection_with_socket(groups).await
 }
 
+/// Create a new nl80211 connection using the specified async socket type.
+///
+/// Returns the connection future, an [`Nl80211Handle`] for sending requests,
+/// and the stream of unsolicited messages.
 #[allow(clippy::type_complexity)]
 pub fn new_connection_with_socket<S>() -> Result<
     (
