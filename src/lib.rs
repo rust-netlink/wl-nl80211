@@ -13,6 +13,7 @@ mod event;
 mod handle;
 mod iface;
 mod key_request;
+mod parsed;
 mod reg;
 mod rekey_request;
 mod scan;
@@ -80,6 +81,7 @@ pub use self::iface::{
 pub use self::key_request::{
     Nl80211Key, Nl80211KeyRequest, Nl80211KeyRequestBuilder,
 };
+pub use self::parsed::Nl80211ConnectParsed;
 pub use self::reg::{
     Nl80211Reg, Nl80211RegGetRequest, Nl80211RegHandle, Nl80211RegSetRequest,
 };
