@@ -95,7 +95,18 @@ impl Display for Nl80211Error {
     }
 }
 
-impl std::error::Error for Nl80211Error {}
+impl std::error::Error for Nl80211Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::NetlinkError { error, .. } => Some(error),
+            Self::DecodeFailed(err) => Some(err),
+            Self::EncodeFailed(err) => Some(err),
+            Self::IoError(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
 impl From<GenetlinkError> for Nl80211Error {
     fn from(err: GenetlinkError) -> Self {
         Self::from_genetlink_error(err, None)
@@ -111,6 +122,12 @@ impl From<io::Error> for Nl80211Error {
 impl From<EncodeError> for Nl80211Error {
     fn from(err: EncodeError) -> Self {
         Self::EncodeFailed(err)
+    }
+}
+
+impl From<DecodeError> for Nl80211Error {
+    fn from(err: DecodeError) -> Self {
+        Self::DecodeFailed(err)
     }
 }
 
@@ -133,6 +150,10 @@ impl Nl80211Error {
 
     /// The redacted netlink message attached to this error, when there is
     /// one.
+    ///
+    /// For [`Self::NetlinkError`] this is the redacted request that triggered
+    /// the error. [`Self::UnexpectedRawMessage`] stores a raw message, which
+    /// is not returned by this method.
     pub fn netlink_message(
         &self,
     ) -> Option<&NetlinkMessage<GenlMessage<Nl80211Message>>> {
@@ -486,5 +507,20 @@ mod tests {
         };
 
         assert!(bytes.is_empty());
+    }
+    #[test]
+    fn decode_conversion_and_error_sources() {
+        let err = Nl80211Error::from(netlink_packet_core::DecodeError::from(
+            "bad decode",
+        ));
+        assert_eq!(err.kind(), ErrorKind::DecodeError);
+        assert!(std::error::Error::source(&err).is_some());
+
+        let err = Nl80211Error::from(std::io::Error::other("io failure"));
+        assert_eq!(err.kind(), ErrorKind::IoError);
+        assert!(std::error::Error::source(&err).is_some());
+
+        let err = Nl80211Error::RequestFailed("failed".to_string());
+        assert!(std::error::Error::source(&err).is_none());
     }
 }
