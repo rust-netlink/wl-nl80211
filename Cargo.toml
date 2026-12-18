@@ -79,6 +79,9 @@ required-features = ["tokio_socket"]
 name = "nl80211_trigger_scan"
 required-features = ["tokio_socket"]
 
-# Temporary local patch until these packet crate changes are released.
+# Temporary local patches until these crate changes are released.
 [patch.crates-io.netlink-packet-nl80211]
 path = "../netlink-packet-nl80211"
+
+[patch.crates-io.genetlink]
+path = "../genetlink"

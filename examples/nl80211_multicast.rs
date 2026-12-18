@@ -24,7 +24,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Nl80211MulticastGroup::Config,
         Nl80211MulticastGroup::Scan,
         Nl80211MulticastGroup::Mlme,
-    ])?;
+    ])
+    .await?;
     tokio::spawn(connection);
 
     let _ = tokio::time::timeout(Duration::from_secs(duration), async {

@@ -30,9 +30,10 @@ fn public_dependency_paths_are_reexported() {
 #[test]
 fn connection_constructors_use_nl80211_error() {
     let _: fn() -> Result<_, crate::Nl80211Error> = crate::new_connection;
-    let _: fn(
-        &[crate::Nl80211MulticastGroup],
-    ) -> Result<_, crate::Nl80211Error> = crate::new_multicast_connection;
+    std::mem::drop(async {
+        let _: Result<_, crate::Nl80211Error> =
+            crate::new_multicast_connection(&[]).await;
+    });
 }
 
 #[test]

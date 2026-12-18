@@ -3,6 +3,7 @@
 mod ap;
 mod auth_assoc;
 mod connect;
+mod connection;
 mod control_port_frame;
 mod cqm;
 mod event;
