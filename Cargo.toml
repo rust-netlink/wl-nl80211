@@ -20,7 +20,7 @@ crate-type = ["lib"]
 [features]
 default = ["tokio_socket"]
 tokio_socket = ["netlink-proto/tokio_socket"]
-smol_socket = ["netlink-proto/async_io_socket"]
+async_io = ["netlink-proto/async_io_socket"]
 
 [dependencies]
 futures-core = { version = "0.3.17", default-features = false, features = ["std"] }
