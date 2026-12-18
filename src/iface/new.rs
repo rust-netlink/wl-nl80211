@@ -17,7 +17,10 @@ impl Nl80211InterfaceNewRequest {
     ///
     /// See <https://github.com/torvalds/linux/blob/v6.17/include/uapi/linux/nl80211.h#L374> for
     /// required attributes.
-    pub fn new(handle: Nl80211Handle, attributes: Vec<Nl80211Attr>) -> Self {
+    pub(crate) fn new(
+        handle: Nl80211Handle,
+        attributes: Vec<Nl80211Attr>,
+    ) -> Self {
         Self { handle, attributes }
     }
 
