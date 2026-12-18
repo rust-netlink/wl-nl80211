@@ -11,16 +11,51 @@ use netlink_proto::NetlinkProtoError;
 
 use crate::{Nl80211Attr, Nl80211KeyAttr, Nl80211Message, Nl80211RekeyData};
 
+/// Kind of a [`Nl80211Error`].
+///
+/// This enum is `#[non_exhaustive]`, a `match` on it needs a wildcard arm.
+/// Otherwise every new error kind would break the code of every user.
+#[derive(Clone, Copy, Eq, PartialEq, Debug)]
+#[non_exhaustive]
+pub enum ErrorKind {
+    Bug,
+    NetlinkError,
+    RequestFailed,
+    DecodeError,
+    EncodeError,
+    IoError,
+    InvalidInput,
+}
+
+impl Display for ErrorKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Bug => "bug",
+            Self::NetlinkError => "netlink_error",
+            Self::RequestFailed => "request_failed",
+            Self::DecodeError => "decode_error",
+            Self::EncodeError => "encode_error",
+            Self::IoError => "io_error",
+            Self::InvalidInput => "invalid_input",
+        })
+    }
+}
+
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Nl80211Error {
     UnexpectedMessage(NetlinkMessage<GenlMessage<Nl80211Message>>),
     UnexpectedRawMessage(NetlinkMessage<RawGenlMessage>),
-    NetlinkError(ErrorMessage),
+    NetlinkError {
+        error: ErrorMessage,
+        /// Redacted copy of the structured request which triggered the error.
+        request: Option<Box<NetlinkMessage<GenlMessage<Nl80211Message>>>>,
+    },
     RequestFailed(String),
     DecodeFailed(DecodeError),
     EncodeFailed(EncodeError),
     IoError(io::Error),
+    InvalidInput(String),
     Bug(String),
 }
 
@@ -33,8 +68,12 @@ impl Display for Nl80211Error {
             Self::UnexpectedRawMessage(msg) => {
                 write!(f, "Received an unexpected raw message {msg:?}")
             }
-            Self::NetlinkError(msg) => {
-                write!(f, "Received a netlink error message {msg}")
+            Self::NetlinkError { error, request } => {
+                write!(f, "Received a netlink error message {error}")?;
+                if let Some(request) = request {
+                    write!(f, ", request: {request:?}")?;
+                }
+                Ok(())
             }
             Self::RequestFailed(msg) => {
                 write!(f, "A netlink request failed: {msg}")
@@ -46,6 +85,7 @@ impl Display for Nl80211Error {
                 write!(f, "Failed to encode netlink package: {e}")
             }
             Self::IoError(e) => write!(f, "Netlink I/O failed: {e}"),
+            Self::InvalidInput(msg) => write!(f, "Invalid input: {msg}"),
             Self::Bug(msg) => write!(f, "A bug in this crate: {msg}"),
         }
     }
@@ -54,21 +94,7 @@ impl Display for Nl80211Error {
 impl std::error::Error for Nl80211Error {}
 impl From<GenetlinkError> for Nl80211Error {
     fn from(err: GenetlinkError) -> Self {
-        match err {
-            GenetlinkError::NetlinkError(err) => Self::from_netlink_error(err),
-            GenetlinkError::DecodeError(err) => Self::DecodeFailed(err),
-            GenetlinkError::EncodeError(err) => Self::EncodeFailed(err),
-            GenetlinkError::ProtocolError(NetlinkProtoError::SocketIo(err)) => {
-                Self::IoError(err)
-            }
-            GenetlinkError::ProtocolError(NetlinkProtoError::Decode(err)) => {
-                Self::DecodeFailed(err)
-            }
-            GenetlinkError::ProtocolError(NetlinkProtoError::Encode(err)) => {
-                Self::EncodeFailed(err)
-            }
-            err => Self::RequestFailed(err.to_string()),
-        }
+        Self::from_genetlink_error(err, None)
     }
 }
 
@@ -85,9 +111,73 @@ impl From<EncodeError> for Nl80211Error {
 }
 
 impl Nl80211Error {
-    pub(crate) fn from_netlink_error(mut err: ErrorMessage) -> Self {
+    pub fn kind(&self) -> ErrorKind {
+        match self {
+            Self::UnexpectedMessage(_) | Self::UnexpectedRawMessage(_) => {
+                ErrorKind::Bug
+            }
+            Self::NetlinkError { .. } => ErrorKind::NetlinkError,
+            Self::RequestFailed(_) => ErrorKind::RequestFailed,
+            Self::DecodeFailed(_) => ErrorKind::DecodeError,
+            Self::EncodeFailed(_) => ErrorKind::EncodeError,
+            Self::IoError(_) => ErrorKind::IoError,
+            Self::InvalidInput(_) => ErrorKind::InvalidInput,
+            Self::Bug(_) => ErrorKind::Bug,
+        }
+    }
+
+    /// The redacted netlink message attached to this error, when there is
+    /// one.
+    pub fn netlink_message(
+        &self,
+    ) -> Option<&NetlinkMessage<GenlMessage<Nl80211Message>>> {
+        match self {
+            Self::UnexpectedMessage(msg) => Some(msg),
+            Self::NetlinkError { request, .. } => request.as_deref(),
+            _ => None,
+        }
+    }
+
+    pub fn invalid_input(msg: impl Into<String>) -> Self {
+        Self::InvalidInput(msg.into())
+    }
+
+    pub(crate) fn from_genetlink_error(
+        err: GenetlinkError,
+        request: Option<&NetlinkMessage<GenlMessage<Nl80211Message>>>,
+    ) -> Self {
+        match err {
+            GenetlinkError::NetlinkError(err) => {
+                Self::from_netlink_error(err, request)
+            }
+            GenetlinkError::DecodeError(err) => Self::DecodeFailed(err),
+            GenetlinkError::EncodeError(err) => Self::EncodeFailed(err),
+            GenetlinkError::ProtocolError(NetlinkProtoError::SocketIo(err)) => {
+                Self::IoError(err)
+            }
+            GenetlinkError::ProtocolError(NetlinkProtoError::Decode(err)) => {
+                Self::DecodeFailed(err)
+            }
+            GenetlinkError::ProtocolError(NetlinkProtoError::Encode(err)) => {
+                Self::EncodeFailed(err)
+            }
+            err => Self::RequestFailed(err.to_string()),
+        }
+    }
+
+    pub(crate) fn from_netlink_error(
+        mut err: ErrorMessage,
+        request: Option<&NetlinkMessage<GenlMessage<Nl80211Message>>>,
+    ) -> Self {
         err.original_request.clear();
-        Self::NetlinkError(err)
+        let request = request.cloned().map(|mut msg| {
+            redact_message(&mut msg);
+            Box::new(msg)
+        });
+        Self::NetlinkError {
+            error: err,
+            request,
+        }
     }
 
     pub(crate) fn unexpected_message(
@@ -179,7 +269,7 @@ mod tests {
     };
     use netlink_packet_generic::GenlMessage;
 
-    use super::Nl80211Error;
+    use super::{ErrorKind, Nl80211Error};
     use crate::{
         Ieee80211Pmkid, Nl80211Attr, Nl80211Command, Nl80211KeyAttr,
         Nl80211Message, Nl80211RekeyData,
@@ -193,6 +283,7 @@ mod tests {
             "A netlink request failed: connection closed",
             err.to_string()
         );
+        assert_eq!(err.kind(), ErrorKind::RequestFailed);
     }
 
     #[test]
@@ -200,6 +291,30 @@ mod tests {
         let err = Nl80211Error::Bug("invalid reply state".to_string());
 
         assert_eq!("A bug in this crate: invalid reply state", err.to_string());
+        assert_eq!(err.kind(), ErrorKind::Bug);
+    }
+
+    #[test]
+    fn invalid_input_error_reports_kind() {
+        let err = Nl80211Error::invalid_input("missing SSID");
+
+        assert_eq!(err.kind(), ErrorKind::InvalidInput);
+        assert_eq!("Invalid input: missing SSID", err.to_string());
+    }
+
+    #[test]
+    fn error_kind_display() {
+        for (kind, name) in [
+            (ErrorKind::Bug, "bug"),
+            (ErrorKind::NetlinkError, "netlink_error"),
+            (ErrorKind::RequestFailed, "request_failed"),
+            (ErrorKind::DecodeError, "decode_error"),
+            (ErrorKind::EncodeError, "encode_error"),
+            (ErrorKind::IoError, "io_error"),
+            (ErrorKind::InvalidInput, "invalid_input"),
+        ] {
+            assert_eq!(name, kind.to_string());
+        }
     }
 
     #[test]
@@ -208,6 +323,7 @@ mod tests {
             std::io::Error::from_raw_os_error(13),
         ));
 
+        assert_eq!(err.kind(), ErrorKind::IoError);
         let Nl80211Error::IoError(err) = err else {
             panic!("unexpected error variant")
         };
@@ -220,6 +336,7 @@ mod tests {
             EncodeError::too_large("attribute"),
         ));
 
+        assert_eq!(err.kind(), ErrorKind::EncodeError);
         assert!(matches!(err, Nl80211Error::EncodeFailed(_)));
     }
 
@@ -246,6 +363,11 @@ mod tests {
         let err = Nl80211Error::unexpected_message(NetlinkMessage::from(
             GenlMessage::from_payload(msg),
         ));
+
+        let report = format!("{err:?}");
+        assert!(!report.contains("17, 17, 17"));
+        assert!(!report.contains("153, 153, 153"));
+        assert!(err.netlink_message().is_some());
 
         let Nl80211Error::UnexpectedMessage(msg) = err else {
             panic!("unexpected error variant")
@@ -296,17 +418,28 @@ mod tests {
     }
 
     #[test]
-    fn netlink_error_drops_echoed_request() {
+    fn netlink_error_drops_echo_and_retains_redacted_request() {
         let mut error = ErrorMessage::default();
         error.original_request = vec![0xaa; 32];
+        let request = Nl80211Message::new(
+            Nl80211Command::NewKey,
+            vec![Nl80211Attr::Key(vec![Nl80211KeyAttr::Data(vec![0x11; 16])])],
+        );
+        let request_msg =
+            NetlinkMessage::from(GenlMessage::from_payload(request));
 
-        let Nl80211Error::NetlinkError(error) =
-            Nl80211Error::from_netlink_error(error)
+        let Nl80211Error::NetlinkError {
+            error: stored,
+            request: stored_request,
+        } = Nl80211Error::from_netlink_error(error, Some(&request_msg))
         else {
             panic!("unexpected error variant")
         };
 
-        assert!(error.original_request.is_empty());
+        assert!(stored.original_request.is_empty());
+        let stored_request = stored_request.expect("request not retained");
+        let report = format!("{stored_request:?}");
+        assert!(!report.contains("17, 17, 17"));
     }
 
     #[test]

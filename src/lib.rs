@@ -62,7 +62,7 @@ pub use self::connection::new_connection_with_socket;
 pub use self::connection::new_multicast_connection;
 pub use self::connection::new_multicast_connection_with_socket;
 pub use self::cqm::{Nl80211Cqm, Nl80211CqmRequest, Nl80211CqmRequestBuilder};
-pub use self::error::Nl80211Error;
+pub use self::error::{ErrorKind, Nl80211Error};
 pub use self::event::{
     Nl80211CqmRssiEvent, Nl80211Event, Nl80211EventAssociated,
     Nl80211EventAuthenticated, Nl80211EventConnectResult,

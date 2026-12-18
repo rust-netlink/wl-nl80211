@@ -5,12 +5,6 @@ Rework the high-level API after `nl-wireguard`
 round-tripping between kernel messages and a user-facing config,
 instead of read-side-only accessors or stream-consuming finders.
 
-- Prerequisite: an error model with `ErrorKind` and secret redaction.
-  `Nl80211Error::UnexpectedMessage` and `Nl80211Error::NetlinkError`
-  currently render raw messages / the kernel's echoed request header,
-  which can carry `Nl80211Attr::Key`, `AuthData`, `Pmk` and `Pmkid`.
-  Mirror `nl-wireguard/src/redact.rs`: zero the secrets, drop the raw
-  echo, keep the structured request.
 - Parsed type shape, mirroring `WireguardParsed`:
   - `#[non_exhaustive]` + `Default` + public fields.
   - `From<&[Nl80211Attr]>` / `From<Vec<...>>` to parse replies and

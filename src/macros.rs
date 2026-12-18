@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 macro_rules! try_nl80211 {
-    ($msg: expr) => {{
+    ($msg:expr, $request:expr) => {{
         use netlink_packet_core::{NetlinkMessage, NetlinkPayload};
         use $crate::Nl80211Error;
 
@@ -11,7 +11,10 @@ macro_rules! try_nl80211 {
                 match payload {
                     NetlinkPayload::InnerMessage(msg) => msg,
                     NetlinkPayload::Error(err) => {
-                        return Err(Nl80211Error::from_netlink_error(err));
+                        return Err(Nl80211Error::from_netlink_error(
+                            err,
+                            Some($request),
+                        ));
                     }
                     _ => {
                         return Err(Nl80211Error::unexpected_message(
