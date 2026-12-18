@@ -19,6 +19,20 @@ use crate::{
 };
 
 #[test]
+fn handles_are_clone_and_debug() {
+    fn assert_traits<T: Clone + std::fmt::Debug>() {}
+
+    assert_traits::<crate::Nl80211Handle>();
+    assert_traits::<crate::Nl80211ConnectionHandle>();
+    assert_traits::<crate::Nl80211InterfaceHandle>();
+    assert_traits::<crate::Nl80211RegHandle>();
+    assert_traits::<crate::Nl80211ScanHandle>();
+    assert_traits::<crate::Nl80211StationHandle>();
+    assert_traits::<crate::Nl80211SurveyHandle>();
+    assert_traits::<crate::Nl80211WiphyHandle>();
+}
+
+#[test]
 fn nl80211_handle_wraps_existing_connections() {
     let _: fn(genl::GenetlinkHandle) -> crate::Nl80211Handle =
         crate::Nl80211Handle::from;

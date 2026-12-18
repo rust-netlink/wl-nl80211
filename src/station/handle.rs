@@ -5,6 +5,7 @@ use crate::{
     Nl80211StationGetRequest,
 };
 
+#[derive(Debug, Clone)]
 pub struct Nl80211StationHandle(Nl80211Handle);
 
 impl Nl80211StationHandle {

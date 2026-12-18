@@ -9,7 +9,7 @@ use crate::{
     Nl80211Handle, Nl80211Message, nl80211_execute, nl80211_execute_ack,
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Nl80211RegHandle(Nl80211Handle);
 
 impl Nl80211RegHandle {

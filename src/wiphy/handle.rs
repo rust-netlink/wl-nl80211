@@ -6,7 +6,7 @@ use crate::{
     Nl80211WiphyParsed, Nl80211WiphySetRequest,
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Nl80211WiphyHandle(Nl80211Handle);
 
 impl Nl80211WiphyHandle {
