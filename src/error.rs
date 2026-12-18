@@ -166,6 +166,12 @@ impl Nl80211Error {
             GenetlinkError::ProtocolError(NetlinkProtoError::Encode(err)) => {
                 Self::EncodeFailed(err)
             }
+            GenetlinkError::MulticastGroupNotFound { family, group } => {
+                Self::NotFound(format!(
+                    "multicast group '{group}' of generic netlink family \
+                     '{family}'"
+                ))
+            }
             err => Self::RequestFailed(err.to_string()),
         }
     }
@@ -334,6 +340,21 @@ mod tests {
             panic!("unexpected error variant")
         };
         assert_eq!(Some(13), err.raw_os_error());
+    }
+
+    #[test]
+    fn genetlink_missing_multicast_group_uses_not_found() {
+        let err = Nl80211Error::from(GenetlinkError::MulticastGroupNotFound {
+            family: "nl80211".to_string(),
+            group: "config".to_string(),
+        });
+
+        assert_eq!(err.kind(), ErrorKind::NotFound);
+        let Nl80211Error::NotFound(msg) = err else {
+            panic!("unexpected error variant")
+        };
+        assert!(msg.contains("config"));
+        assert!(msg.contains("nl80211"));
     }
 
     #[test]
