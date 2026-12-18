@@ -80,6 +80,7 @@ pub use self::iface::{
 };
 pub use self::key_request::{
     Nl80211Key, Nl80211KeyRequest, Nl80211KeyRequestBuilder,
+    Nl80211SetKeyRequest,
 };
 pub use self::parsed::{
     Nl80211BssParsed, Nl80211ConnectParsed, Nl80211IfaceParsed,
