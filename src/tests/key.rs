@@ -242,3 +242,29 @@ fn test_captured_new_key_parsed_group() {
     let rebuilt = parsed.build(Nl80211Command::NewKey).unwrap();
     assert_eq!(rebuilt.attributes, attrs);
 }
+
+#[test]
+fn test_new_key_default_and_mode_builder() {
+    let attrs = Nl80211Key::new(464)
+        .key_data(vec![0xee; 16])
+        .key_index(1)
+        .key_type(Nl80211KeyType::Group)
+        .default(true)
+        .key_mode(1)
+        .build();
+
+    assert_eq!(
+        vec![
+            Nl80211Attr::IfIndex(464),
+            Nl80211Attr::Key(vec![
+                Nl80211KeyAttr::Data(vec![0xee; 16]),
+                Nl80211KeyAttr::Cipher(0x000F_AC04),
+                Nl80211KeyAttr::Idx(1),
+                Nl80211KeyAttr::Type(Nl80211KeyType::Group),
+                Nl80211KeyAttr::Default,
+                Nl80211KeyAttr::Mode(1),
+            ]),
+        ],
+        attrs
+    );
+}
