@@ -58,7 +58,7 @@ impl<T> Nl80211AttrsBuilder<T> {
             ret.append(&mut v)
         }
 
-        ret.sort_unstable_by_key(|a| a.kind_bare());
+        ret.sort_by_key(|a| a.kind_bare());
         ret
     }
 
@@ -84,5 +84,35 @@ mod tests {
             .build();
 
         assert_eq!(vec![Nl80211Attr::Ssid(Nl80211Ssid::from("second"))], attrs);
+    }
+
+    #[test]
+    fn build_preserves_append_order_within_a_kind() {
+        let mut builder = Nl80211AttrsBuilder::<()>::new();
+        for index in 0..40 {
+            builder = builder
+                .append(Nl80211Attr::VendorId(index))
+                .append(Nl80211Attr::VendorSubcmd(index));
+        }
+        let attrs = builder.build();
+
+        let ids: Vec<u32> = attrs
+            .iter()
+            .filter_map(|attr| match attr {
+                Nl80211Attr::VendorId(value) => Some(*value),
+                _ => None,
+            })
+            .collect();
+        let subcmds: Vec<u32> = attrs
+            .iter()
+            .filter_map(|attr| match attr {
+                Nl80211Attr::VendorSubcmd(value) => Some(*value),
+                _ => None,
+            })
+            .collect();
+
+        let expected: Vec<u32> = (0..40).collect();
+        assert_eq!(expected, ids);
+        assert_eq!(expected, subcmds);
     }
 }
