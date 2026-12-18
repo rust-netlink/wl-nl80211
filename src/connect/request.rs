@@ -153,6 +153,7 @@ impl Nl80211AttrsBuilder<Nl80211Connect> {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Nl80211ConnectRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

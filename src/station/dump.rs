@@ -11,6 +11,7 @@ use crate::{
 
 const STATION_DUMP_FLAGS: u16 = NLM_F_REQUEST | NLM_F_DUMP;
 
+#[derive(Debug, Clone)]
 pub struct Nl80211StationDumpRequest {
     handle: Nl80211Handle,
     if_index: u32,

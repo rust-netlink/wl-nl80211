@@ -36,6 +36,7 @@ impl Nl80211AttrsBuilder<Nl80211RadarDetect> {
 }
 
 /// Sends a `NL80211_CMD_RADAR_DETECT` request.
+#[derive(Debug, Clone)]
 pub struct Nl80211RadarDetectRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

@@ -9,6 +9,7 @@ use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
 use netlink_packet_generic::GenlMessage;
 
 /// Request for sending a vendor specific command.
+#[derive(Debug, Clone)]
 pub struct Nl80211InterfaceVendorRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

@@ -152,6 +152,7 @@ impl Nl80211AttrsBuilder<Nl80211StartAp> {
 }
 
 /// Sends a `NL80211_CMD_START_AP` request.
+#[derive(Debug, Clone)]
 pub struct Nl80211StartApRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,
@@ -189,6 +190,7 @@ impl Nl80211StopAp {
 }
 
 /// Sends a `NL80211_CMD_STOP_AP` request.
+#[derive(Debug, Clone)]
 pub struct Nl80211StopApRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

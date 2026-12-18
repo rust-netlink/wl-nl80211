@@ -53,6 +53,7 @@ impl Nl80211AttrsBuilder<Nl80211Pmksa> {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Nl80211SetPmksaRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,
@@ -79,6 +80,7 @@ impl Nl80211SetPmksaRequest {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Nl80211DelPmksaRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,
@@ -102,6 +104,7 @@ impl Nl80211DelPmksaRequest {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Nl80211FlushPmksaRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,
@@ -147,6 +150,7 @@ impl Nl80211AttrsBuilder<Nl80211Pmk> {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Nl80211SetPmkRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,
@@ -170,6 +174,7 @@ impl Nl80211SetPmkRequest {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Nl80211DelPmkRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

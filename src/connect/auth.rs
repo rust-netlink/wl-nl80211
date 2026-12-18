@@ -60,6 +60,7 @@ impl Nl80211AttrsBuilder<Nl80211Authenticate> {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Nl80211AuthenticateRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

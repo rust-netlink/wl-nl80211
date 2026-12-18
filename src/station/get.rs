@@ -11,6 +11,7 @@ use crate::{
 
 const STATION_GET_FLAGS: u16 = NLM_F_REQUEST;
 
+#[derive(Debug, Clone)]
 pub struct Nl80211StationGetRequest {
     handle: Nl80211Handle,
     if_index: u32,

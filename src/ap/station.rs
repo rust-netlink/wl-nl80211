@@ -26,6 +26,7 @@ macro_rules! station_builder {
             }
         }
 
+        #[derive(Debug, Clone)]
         pub struct $req {
             handle: Nl80211Handle,
             attributes: Vec<Nl80211Attr>,

@@ -53,6 +53,7 @@ impl Nl80211WowlanRequestBuilder {
 }
 
 /// Sends a `NL80211_CMD_SET_WOWLAN` request.
+#[derive(Debug, Clone)]
 pub struct Nl80211WowlanRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,

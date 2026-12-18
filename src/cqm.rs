@@ -68,6 +68,7 @@ impl Nl80211CqmRequestBuilder {
 }
 
 /// Sends a `NL80211_CMD_SET_CQM` request.
+#[derive(Debug, Clone)]
 pub struct Nl80211CqmRequest {
     handle: Nl80211Handle,
     attributes: Vec<Nl80211Attr>,
