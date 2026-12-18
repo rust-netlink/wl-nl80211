@@ -329,22 +329,6 @@ impl From<Nl80211Message> for Nl80211WiphyParsed {
     }
 }
 
-impl From<&[Nl80211Message]> for Nl80211WiphyParsed {
-    fn from(msgs: &[Nl80211Message]) -> Self {
-        let mut ret = Self::default();
-        for msg in msgs {
-            ret.merge_attrs(&msg.attributes);
-        }
-        ret
-    }
-}
-
-impl From<Vec<Nl80211Message>> for Nl80211WiphyParsed {
-    fn from(msgs: Vec<Nl80211Message>) -> Self {
-        Self::from(msgs.as_slice())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -458,13 +442,6 @@ mod tests {
             })
             .collect();
         assert_eq!(values, vec![5180, 5260]);
-    }
-
-    #[test]
-    fn from_vec_message_merges_all_chunks_into_one() {
-        let parsed = Nl80211WiphyParsed::from(split_messages());
-        assert_eq!(parsed.bands.len(), 1);
-        assert_eq!(parsed.supported_commands.len(), 2);
     }
 
     #[test]
