@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 use genetlink::RawGenlMessage;
-use netlink_packet_core::{
-    Emitable, NetlinkMessage, NetlinkPayload, Parseable,
-};
+use netlink_packet_core::{NetlinkMessage, NetlinkPayload, Parseable};
 
 use crate::{
     ETH_ALEN, Ieee80211AkmSuite, Ieee80211AssocRespFrame, Ieee80211AuthFrame,
@@ -525,14 +523,9 @@ fn attr_reason(msg: &Nl80211Message) -> Ieee80211ReasonCode {
 /// code sits at offset 24-25 of the frame (after the 24-byte 802.11
 /// header).
 fn attr_frame_reason(msg: &Nl80211Message) -> Option<Ieee80211ReasonCode> {
-    msg.attributes.iter().find_map(|attr| match attr {
-        Nl80211Attr::Frame(frame) if frame.len() >= 26 => {
-            Some(Ieee80211ReasonCode::from(u16::from_le_bytes([
-                frame[24], frame[25],
-            ])))
-        }
-        _ => None,
-    })
+    attr_frame(msg)
+        .and_then(|frame| Ieee80211Frame::parse(&frame).ok())
+        .and_then(|frame| frame.reason_code())
 }
 
 fn attr_frame(msg: &Nl80211Message) -> Option<Vec<u8>> {
@@ -705,16 +698,10 @@ fn parse_associate(msg: &Nl80211Message) -> Nl80211Event {
     if timed_out {
         status = Ieee80211StatusCode::UnspecifiedFailure;
     }
-    // The parsed frame keeps the elements after the fixed fields; emit
-    // them back to raw octets for the event.
-    let ies = attr_ie(msg).or_else(|| {
-        let frame = assoc_frame.as_ref()?;
-        let mut buf = Vec::new();
-        for element in &frame.elements {
-            element.emit(&mut buf).ok()?;
-        }
-        Some(buf)
-    });
+    // The parsed frame keeps the elements after the fixed fields; the
+    // packet crate emits them back to raw octets for the event.
+    let ies =
+        attr_ie(msg).or_else(|| assoc_frame.as_ref()?.elements_bytes().ok());
 
     Nl80211Event::Associated(Nl80211EventAssociated {
         status,
