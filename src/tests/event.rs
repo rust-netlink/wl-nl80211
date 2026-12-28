@@ -23,12 +23,13 @@ use netlink_packet_generic::GenlMessage;
 use crate::Nl80211Attr;
 use crate::{
     Ieee80211AkmSuite, Ieee80211AuthFrame, Ieee80211EapolFrame, Ieee80211Frame,
-    Ieee80211ReasonCode, Ieee80211StatusCode, Nl80211Command, Nl80211Error,
-    Nl80211Event, Nl80211EventDisconnect, Nl80211EventRadarDetect,
-    Nl80211EventRegChange, Nl80211EventRekeyOffload,
-    Nl80211EventStationDeleted, Nl80211EventWiphyRegChange,
-    Nl80211ExternalAuthAction, Nl80211Message, Nl80211RadarEvent,
-    Nl80211RekeyData, Nl80211Ssid, Nl80211TimeoutReason, Nl80211WowlanTrigger,
+    Ieee80211ReasonCode, Ieee80211StatusCode, Nl80211Command, Nl80211CqmAttr,
+    Nl80211Error, Nl80211Event, Nl80211EventContext, Nl80211EventDisconnect,
+    Nl80211EventKind, Nl80211EventRadarDetect, Nl80211EventRegChange,
+    Nl80211EventRekeyOffload, Nl80211EventStationDeleted,
+    Nl80211EventWiphyRegChange, Nl80211ExternalAuthAction, Nl80211Message,
+    Nl80211RadarEvent, Nl80211RekeyData, Nl80211Ssid, Nl80211TimeoutReason,
+    Nl80211WowlanTrigger,
 };
 
 // Ieee80211StatusCode: known IEEE 802.11 status codes map to named variants,
@@ -226,8 +227,12 @@ fn test_captured_authenticate_event() {
         0xa4, 0xbd, 0x41, 0xb1, 0xe2, 0x95, 0x8a, 0x9d, 0xe4, 0x11, 0xcf, 0xe5,
         0x06, 0xd4, 0x7e, 0x62, 0x2f, 0xc2, 0xcb, 0x59, 0x1f, 0xa7, 0xdd, 0xe0,
     ];
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::Authenticated(event) => {
+    let event = parse_event(&raw).expect("parse event");
+    assert_eq!(Some(467), event.context.if_index);
+    assert_eq!(Some(18), event.context.wiphy);
+    assert_eq!(None, event.context.wdev);
+    match event.kind {
+        Nl80211EventKind::Authenticated(event) => {
             assert_eq!(Ieee80211StatusCode::Success, event.status);
             assert!(!event.timed_out);
             let Ieee80211AuthFrame::Sae(frame) =
@@ -293,8 +298,8 @@ fn captured_assoc_resp_frame(status: u16) -> Vec<u8> {
 #[test]
 fn test_captured_associate_event() {
     let raw = captured_associate_event_raw(0);
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::Associated(event) => {
+    match parse_event(&raw).expect("parse event").kind {
+        Nl80211EventKind::Associated(event) => {
             assert_eq!(Ieee80211StatusCode::Success, event.status);
             assert!(!event.timed_out);
             // Supported rates IE starts the response IEs.
@@ -336,8 +341,8 @@ fn test_parse_assoc_resp_frame() {
 #[test]
 fn test_captured_rejected_associate_event() {
     let raw = captured_associate_event_raw(1);
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::Associated(event) => {
+    match parse_event(&raw).expect("parse event").kind {
+        Nl80211EventKind::Associated(event) => {
             assert_eq!(Ieee80211StatusCode::UnspecifiedFailure, event.status);
             let ies = event.ies.expect("rejected assoc response IEs");
             assert_eq!(26, ies.len());
@@ -369,8 +374,11 @@ fn test_captured_connect_result_event() {
         0x30, 0x48, 0x60, 0x6c, 0x7f, 0x08, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x40, 0x00, 0x00,
     ];
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::ConnectResult(event) => {
+    let event = parse_event(&raw).expect("parse event");
+    assert_eq!(Some(467), event.context.if_index);
+    assert_eq!(Some(18), event.context.wiphy);
+    match event.kind {
+        Nl80211EventKind::ConnectResult(event) => {
             assert_eq!(Ieee80211StatusCode::Success, event.status);
             assert!(!event.timed_out);
             assert_eq!(None, event.timeout_reason);
@@ -409,8 +417,11 @@ fn test_synthetic_connect_result_timeout_with_ies() {
         ],
     );
 
-    match Nl80211Event::parse(wrap_event(message)).expect("parse event") {
-        Nl80211Event::ConnectResult(event) => {
+    match Nl80211Event::parse(wrap_event(message))
+        .expect("parse event")
+        .kind
+    {
+        Nl80211EventKind::ConnectResult(event) => {
             assert_eq!(Ieee80211StatusCode::UnspecifiedFailure, event.status);
             assert!(event.timed_out);
             assert_eq!(Some(3), event.timeout_reason);
@@ -431,11 +442,11 @@ fn test_captured_disconnect_event() {
         0x06, 0x00, 0x36, 0x00, 0x03, 0x00, 0x00, 0x00,
     ];
     assert_eq!(
-        Nl80211Event::Disconnect(Nl80211EventDisconnect {
+        Nl80211EventKind::Disconnect(Nl80211EventDisconnect {
             reason: Ieee80211ReasonCode::DeauthLeaving,
             from_ap: false,
         }),
-        parse_event(&raw).expect("parse event")
+        parse_event(&raw).expect("parse event").kind
     );
 }
 
@@ -450,12 +461,15 @@ fn test_captured_disconnect_by_ap_event() {
             Nl80211Attr::DisconnectedByAp,
         ],
     );
+    let event = Nl80211Event::parse(wrap_event(msg)).expect("parse event");
+    assert_eq!(Some(0), event.context.wiphy);
+    assert_eq!(Some(467), event.context.if_index);
     assert_eq!(
-        Nl80211Event::Disconnect(Nl80211EventDisconnect {
+        Nl80211EventKind::Disconnect(Nl80211EventDisconnect {
             reason: Ieee80211ReasonCode::PrevAuthNotValid,
             from_ap: true,
         }),
-        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+        event.kind
     );
 }
 
@@ -469,13 +483,14 @@ fn test_captured_radar_detect_event() {
             Nl80211Attr::RadarEvent(Nl80211RadarEvent::Detected),
         ],
     );
+    let event = Nl80211Event::parse(wrap_event(msg)).expect("parse event");
+    assert_eq!(Some(3), event.context.wiphy);
     assert_eq!(
-        Nl80211Event::RadarDetect(Nl80211EventRadarDetect {
-            wiphy: Some(3),
+        Nl80211EventKind::RadarDetect(Nl80211EventRadarDetect {
             freq: 5260,
             event: Nl80211RadarEvent::Detected,
         }),
-        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+        event.kind
     );
 }
 
@@ -486,10 +501,12 @@ fn test_captured_reg_change_event() {
         vec![Nl80211Attr::RegAlpha2(*b"CN")],
     );
     assert_eq!(
-        Nl80211Event::RegChange(Nl80211EventRegChange {
+        Nl80211EventKind::RegChange(Nl80211EventRegChange {
             alpha2: Some(*b"CN"),
         }),
-        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+        Nl80211Event::parse(wrap_event(msg))
+            .expect("parse event")
+            .kind
     );
 }
 
@@ -499,13 +516,39 @@ fn test_captured_wiphy_reg_change_event() {
         Nl80211Command::WiphyRegChange,
         vec![Nl80211Attr::Wiphy(3), Nl80211Attr::RegAlpha2(*b"US")],
     );
+    let event = Nl80211Event::parse(wrap_event(msg)).expect("parse event");
+    assert_eq!(Some(3), event.context.wiphy);
     assert_eq!(
-        Nl80211Event::WiphyRegChange(Nl80211EventWiphyRegChange {
-            wiphy: 3,
+        Nl80211EventKind::WiphyRegChange(Nl80211EventWiphyRegChange {
             alpha2: Some(*b"US"),
         }),
-        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+        event.kind
     );
+}
+
+#[test]
+fn test_wiphy_reg_change_without_wiphy_is_unknown() {
+    let msg = Nl80211Message::new(
+        Nl80211Command::WiphyRegChange,
+        vec![Nl80211Attr::IfIndex(7), Nl80211Attr::RegAlpha2(*b"US")],
+    );
+    let event =
+        Nl80211Event::parse(wrap_event(msg.clone())).expect("parse event");
+    assert_eq!(None, event.context.wiphy);
+    assert_eq!(Some(7), event.context.if_index);
+    assert_eq!(Nl80211EventKind::Unknown(msg), event.kind);
+}
+
+#[test]
+fn test_cqm_without_interface_identifiers() {
+    let msg = Nl80211Message::new(
+        Nl80211Command::NotifyCqm,
+        vec![Nl80211Attr::Cqm(vec![Nl80211CqmAttr::RssiLevel(-60)])],
+    );
+    let event = Nl80211Event::parse(wrap_event(msg)).expect("parse event");
+    assert_eq!(None, event.context.if_index);
+    assert_eq!(None, event.context.wiphy);
+    assert!(matches!(event.kind, Nl80211EventKind::CqmRssi(_)));
 }
 
 #[test]
@@ -515,12 +558,11 @@ fn test_captured_station_deleted_event() {
         Nl80211Command::DelStation,
         vec![Nl80211Attr::IfIndex(7), Nl80211Attr::Mac(mac)],
     );
+    let event = Nl80211Event::parse(wrap_event(msg)).expect("parse event");
+    assert_eq!(Some(7), event.context.if_index);
     assert_eq!(
-        Nl80211Event::StationDeleted(Nl80211EventStationDeleted {
-            if_index: Some(7),
-            mac,
-        }),
-        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+        Nl80211EventKind::StationDeleted(Nl80211EventStationDeleted { mac }),
+        event.kind
     );
 }
 
@@ -540,8 +582,10 @@ fn test_captured_deauthenticated_event() {
         0x01, 0x00, 0x00, 0x01, 0x02, 0x00, 0x00, 0x00,
     ];
     assert_eq!(
-        Nl80211Event::Deauthenticated(Ieee80211ReasonCode::PrevAuthNotValid),
-        parse_event(&raw).expect("parse event")
+        Nl80211EventKind::Deauthenticated(
+            Ieee80211ReasonCode::PrevAuthNotValid
+        ),
+        parse_event(&raw).expect("parse event").kind
     );
 }
 
@@ -559,8 +603,8 @@ fn test_captured_disassociated_event() {
         0x01, 0x00, 0x90, 0x01, 0x02, 0x00, 0x00, 0x00,
     ];
     assert_eq!(
-        Nl80211Event::Disassociated(Ieee80211ReasonCode::PrevAuthNotValid),
-        parse_event(&raw).expect("parse event")
+        Nl80211EventKind::Disassociated(Ieee80211ReasonCode::PrevAuthNotValid),
+        parse_event(&raw).expect("parse event").kind
     );
 }
 
@@ -573,8 +617,8 @@ fn test_deauthenticated_without_frame_is_unknown() {
         0x00, 0x00, 0x00, 0x00, 0x27, 0x01, 0x00, 0x00, 0x08, 0x00, 0x01, 0x00,
         0xe2, 0x00, 0x00, 0x00, 0x08, 0x00, 0x03, 0x00, 0x0a, 0x03, 0x00, 0x00,
     ];
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::Unknown(message) => {
+    match parse_event(&raw).expect("parse event").kind {
+        Nl80211EventKind::Unknown(message) => {
             assert_eq!(Nl80211Command::Deauthenticate, message.cmd);
             assert_eq!(2, message.attributes.len());
         }
@@ -596,8 +640,10 @@ fn test_set_wowlan_wakeup_event() {
         0x08, 0x00, 0x75, 0x00, 0x04, 0x00, 0x06, 0x00,
     ];
     assert_eq!(
-        Nl80211Event::WowlanWakeup(vec![Nl80211WowlanTrigger::GtkRekeyFailure]),
-        parse_event(&raw).expect("parse event")
+        Nl80211EventKind::WowlanWakeup(vec![
+            Nl80211WowlanTrigger::GtkRekeyFailure
+        ]),
+        parse_event(&raw).expect("parse event").kind
     );
 }
 
@@ -612,11 +658,11 @@ fn test_set_wowlan_wakeup_multi_reason_event() {
         0x0c, 0x00, 0x75, 0x00, 0x04, 0x00, 0x02, 0x00, 0x04, 0x00, 0x06, 0x00,
     ];
     assert_eq!(
-        Nl80211Event::WowlanWakeup(vec![
+        Nl80211EventKind::WowlanWakeup(vec![
             Nl80211WowlanTrigger::Disconnect,
             Nl80211WowlanTrigger::GtkRekeyFailure,
         ]),
-        parse_event(&raw).expect("parse event")
+        parse_event(&raw).expect("parse event").kind
     );
 }
 
@@ -630,8 +676,8 @@ fn test_set_wowlan_wakeup_pattern_reason_event() {
         0x12, 0x00, 0x00, 0x00, 0x08, 0x00, 0x03, 0x00, 0xd3, 0x01, 0x00, 0x00,
         0x0c, 0x00, 0x75, 0x00, 0x08, 0x00, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
     ];
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::WowlanWakeup(reasons) => {
+    match parse_event(&raw).expect("parse event").kind {
+        Nl80211EventKind::WowlanWakeup(reasons) => {
             assert_eq!(vec![Nl80211WowlanTrigger::PktPatternIndex(1)], reasons);
         }
         other => panic!("unexpected event: {other:?}"),
@@ -647,8 +693,8 @@ fn test_set_wowlan_without_triggers_is_unknown() {
         0x00, 0x00, 0x00, 0x00, 0x4a, 0x01, 0x00, 0x00, 0x08, 0x00, 0x01, 0x00,
         0x12, 0x00, 0x00, 0x00, 0x08, 0x00, 0x03, 0x00, 0xd3, 0x01, 0x00, 0x00,
     ];
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::Unknown(message) => {
+    match parse_event(&raw).expect("parse event").kind {
+        Nl80211EventKind::Unknown(message) => {
             assert_eq!(Nl80211Command::SetWowlan, message.cmd);
             assert_eq!(2, message.attributes.len());
         }
@@ -679,8 +725,8 @@ fn test_captured_frame_event() {
         0x00, 0xfe, 0xff, 0xff, 0x7f, 0x01, 0x00, 0x88, 0x88, 0x88, 0x00, 0x00,
         0xff, 0x07, 0x98, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00,
     ];
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::Frame(Ieee80211Frame::Other(frame)) => {
+    match parse_event(&raw).expect("parse event").kind {
+        Nl80211EventKind::Frame(Ieee80211Frame::Other(frame)) => {
             // Probe request: management subtype 4, broadcast DA.
             assert_eq!(
                 crate::Ieee80211FrameTypeMgmt::ProbeReq,
@@ -720,8 +766,8 @@ fn test_captured_control_port_frame_event() {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     ];
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::ControlPortFrame(Ieee80211EapolFrame::Key(frame)) => {
+    match parse_event(&raw).expect("parse event").kind {
+        Nl80211EventKind::ControlPortFrame(Ieee80211EapolFrame::Key(frame)) => {
             assert_eq!(2, frame.protocol_version);
             let mut emitted = Vec::new();
             frame.emit(&mut emitted).unwrap();
@@ -782,9 +828,15 @@ fn test_captured_scan_start_event() {
         0x04, 0x51, 0x06, 0x72, 0x00, 0xdd, 0x07, 0x50, 0x6f, 0x9a, 0x16, 0x03,
         0x01, 0x03, 0x00, 0x00, 0x08, 0x00, 0x9e, 0x00, 0x00, 0x40, 0x00, 0x00,
     ];
+    let event = parse_event(&raw).expect("parse event");
+    assert_eq!(Nl80211EventKind::ScanStart, event.kind);
     assert_eq!(
-        Nl80211Event::ScanStart,
-        parse_event(&raw).expect("parse event")
+        Nl80211EventContext {
+            if_index: Some(467),
+            wiphy: Some(18),
+            wdev: Some(0x12_0000_0001),
+        },
+        event.context
     );
 }
 
@@ -820,9 +872,15 @@ fn test_captured_new_scan_results_event() {
         0x08, 0x00, 0x07, 0x00, 0x48, 0xf4, 0xff, 0xff, 0x08, 0x00, 0x17, 0x00,
         0x03, 0x00, 0x00, 0x00,
     ];
+    let event = parse_event(&raw).expect("parse event");
+    assert_eq!(Nl80211EventKind::NewScanResults, event.kind);
     assert_eq!(
-        Nl80211Event::NewScanResults,
-        parse_event(&raw).expect("parse event")
+        Nl80211EventContext {
+            if_index: Some(467),
+            wiphy: None,
+            wdev: Some(0x12_0000_0001),
+        },
+        event.context
     );
 }
 
@@ -841,8 +899,12 @@ fn test_captured_unknown_event() {
         0x0c, 0x00, 0x58, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x04, 0x00, 0x5c, 0x00,
     ];
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::Unknown(message) => {
+    let event = parse_event(&raw).expect("parse event");
+    assert_eq!(Some(471), event.context.if_index);
+    assert_eq!(Some(21), event.context.wiphy);
+    assert_eq!(Some(0x15_0000_0001), event.context.wdev);
+    match event.kind {
+        Nl80211EventKind::Unknown(message) => {
             assert_eq!(Nl80211Command::FrameTxStatus, message.cmd);
             assert_eq!(6, message.attributes.len());
         }
@@ -876,8 +938,9 @@ fn test_synthetic_external_auth_event_retains_typed_and_raw_data() {
 
         match Nl80211Event::parse(wrap_event(message.clone()))
             .expect("parse event")
+            .kind
         {
-            Nl80211Event::ExternalAuth(event) => {
+            Nl80211EventKind::ExternalAuth(event) => {
                 assert_eq!(Some(action), event.action);
                 assert_eq!(Some(ssid.clone()), event.ssid);
                 assert_eq!(Some(bssid), event.bssid);
@@ -904,8 +967,11 @@ fn test_external_auth_event_normalizes_big_endian_sae_akm() {
         ],
     );
 
-    match Nl80211Event::parse(wrap_event(message)).expect("parse event") {
-        Nl80211Event::ExternalAuth(event) => {
+    match Nl80211Event::parse(wrap_event(message))
+        .expect("parse event")
+        .kind
+    {
+        Nl80211EventKind::ExternalAuth(event) => {
             assert_eq!(vec![Ieee80211AkmSuite::Sae], event.akm_suites);
         }
         other => panic!("unexpected event: {other:?}"),
@@ -945,11 +1011,13 @@ fn test_rekey_offload_event() {
     );
 
     assert_eq!(
-        Nl80211Event::RekeyOffload(Nl80211EventRekeyOffload {
+        Nl80211EventKind::RekeyOffload(Nl80211EventRekeyOffload {
             bssid,
             replay_ctr,
         }),
-        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+        Nl80211Event::parse(wrap_event(msg))
+            .expect("parse event")
+            .kind
     );
 }
 
@@ -966,8 +1034,10 @@ fn test_rekey_offload_without_replay_counter() {
     );
     let expected = msg.clone();
     assert_eq!(
-        Nl80211Event::Unknown(expected),
-        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+        Nl80211EventKind::Unknown(expected),
+        Nl80211Event::parse(wrap_event(msg))
+            .expect("parse event")
+            .kind
     );
 
     let msg = Nl80211Message::new(
@@ -981,8 +1051,10 @@ fn test_rekey_offload_without_replay_counter() {
     );
     let expected = msg.clone();
     assert_eq!(
-        Nl80211Event::Unknown(expected),
-        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+        Nl80211EventKind::Unknown(expected),
+        Nl80211Event::parse(wrap_event(msg))
+            .expect("parse event")
+            .kind
     );
 
     // No BSSID either.
@@ -992,8 +1064,10 @@ fn test_rekey_offload_without_replay_counter() {
     );
     let expected = msg.clone();
     assert_eq!(
-        Nl80211Event::Unknown(expected),
-        Nl80211Event::parse(wrap_event(msg)).expect("parse event")
+        Nl80211EventKind::Unknown(expected),
+        Nl80211Event::parse(wrap_event(msg))
+            .expect("parse event")
+            .kind
     );
 }
 
@@ -1013,8 +1087,8 @@ fn test_captured_associate_timeout_event() {
         0x04, 0x00, 0x41, 0x00, 0x0a, 0x00, 0x06, 0x00, 0x02, 0x00, 0x00, 0x00,
         0x01, 0x00, 0x00, 0x00,
     ];
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::Associated(event) => {
+    match parse_event(&raw).expect("parse event").kind {
+        Nl80211EventKind::Associated(event) => {
             assert!(event.timed_out);
             assert_eq!(Ieee80211StatusCode::UnspecifiedFailure, event.status);
             assert_eq!(None, event.ies);
@@ -1035,8 +1109,8 @@ fn test_captured_authenticate_timeout_event() {
         0x04, 0x00, 0x41, 0x00, 0x0a, 0x00, 0x06, 0x00, 0x02, 0x00, 0x00, 0x00,
         0x01, 0x00, 0x00, 0x00,
     ];
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::Authenticated(event) => {
+    match parse_event(&raw).expect("parse event").kind {
+        Nl80211EventKind::Authenticated(event) => {
             assert!(event.timed_out);
             assert_eq!(Ieee80211StatusCode::UnspecifiedFailure, event.status);
             assert!(event.frame.is_none());
