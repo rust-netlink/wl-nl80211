@@ -3,10 +3,10 @@
 use futures_core::{Stream, TryStream};
 use futures_util::{
     FutureExt, StreamExt, TryStreamExt,
-    future::{Either, err},
+    future::{self, Either, err},
 };
 use genetlink::{GenetlinkHandle, RawGenlMessage};
-use netlink_packet_core::NetlinkMessage;
+use netlink_packet_core::{NLM_F_DUMP_INTR, NetlinkMessage, NetlinkPayload};
 use netlink_packet_generic::GenlMessage;
 use netlink_proto::ConnectionHandle;
 
@@ -146,6 +146,10 @@ impl Nl80211Handle {
     /// The generic-netlink family ID is resolved automatically when needed.
     /// Failures before the request is sent and errors yielded by the response
     /// stream are mapped to [`Nl80211Error`].
+    ///
+    /// Every reply header is checked for `NLM_F_DUMP_INTR`, interrupted and
+    /// overrun replies yield [`Nl80211Error::IncompleteDump`], and successful
+    /// `NLMSG_DONE` terminators are consumed.
     pub async fn request(
         &self,
         message: NetlinkMessage<GenlMessage<Nl80211Message>>,
@@ -164,19 +168,64 @@ impl Nl80211Handle {
             .request(message)
             .await
             .map(move |stream| {
-                stream.map(move |item| {
+                let stream = stream.map(move |item| {
                     item.map_err(|e| {
                         Nl80211Error::from_genetlink_error(
                             e,
                             Some(&stream_request),
                         )
                     })
-                })
+                });
+                normalize_response_stream(stream)
             })
             .map_err(|e| {
                 Nl80211Error::from_genetlink_error(e, Some(&request_for_error))
             })
     }
+}
+
+/// Check response headers and protocol termination messages.
+///
+/// Every reply header is checked for `NLM_F_DUMP_INTR`, including
+/// `NLMSG_DONE`, because the kernel may set the flag only on the final
+/// message. Overrun replies become [`Nl80211Error::IncompleteDump`] and
+/// successful `NLMSG_DONE` terminators are consumed so raw request streams
+/// keep ending when a dump completes.
+fn normalize_response_stream<S>(
+    stream: S,
+) -> impl Stream<
+    Item = Result<NetlinkMessage<GenlMessage<Nl80211Message>>, Nl80211Error>,
+> + Send
+where
+    S: Stream<
+            Item = Result<
+                NetlinkMessage<GenlMessage<Nl80211Message>>,
+                Nl80211Error,
+            >,
+        > + Send,
+{
+    stream.filter_map(|reply| {
+        let item = match reply {
+            Err(err) => Some(Err(err)),
+            Ok(message) => {
+                let (header, payload) = message.into_parts();
+                if header.flags & NLM_F_DUMP_INTR != 0 {
+                    Some(Err(Nl80211Error::IncompleteDump))
+                } else if matches!(
+                    &payload,
+                    NetlinkPayload::Done(done)
+                        if done.code.is_none_or(|code| code == 0)
+                ) {
+                    None
+                } else if matches!(&payload, NetlinkPayload::Overrun(_)) {
+                    Some(Err(Nl80211Error::IncompleteDump))
+                } else {
+                    Some(Ok(NetlinkMessage::new(header, payload)))
+                }
+            }
+        };
+        future::ready(item)
+    })
 }
 
 pub(crate) async fn nl80211_execute(
@@ -192,9 +241,9 @@ pub(crate) async fn nl80211_execute(
 
     let request = nl_msg.clone();
     match handle.request(nl_msg).await {
-        Ok(response) => Either::Left(
-            response.map(move |msg| Ok(try_nl80211!(msg, &request))),
-        ),
+        Ok(response) => Either::Left(response.filter_map(move |msg| {
+            future::ready(try_nl80211!(msg, &request).transpose())
+        })),
         Err(e) => Either::Right(
             err::<GenlMessage<Nl80211Message>, Nl80211Error>(e).into_stream(),
         ),

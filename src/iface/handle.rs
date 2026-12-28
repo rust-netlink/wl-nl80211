@@ -100,6 +100,9 @@ impl Nl80211InterfaceHandle {
     /// The kernel only addresses `NL80211_CMD_GET_INTERFACE` by interface
     /// index or wdev id, so this dumps the interfaces and matches
     /// `NL80211_ATTR_IFNAME`.
+    ///
+    /// Returns [`Nl80211Error::IncompleteDump`] if the dump is interrupted or
+    /// messages are lost; retry the lookup.
     pub async fn get_by_name(
         &self,
         if_name: &str,

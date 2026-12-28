@@ -23,6 +23,12 @@ impl Nl80211SurveyGetRequest {
         Self { handle, attributes }
     }
 
+    /// Execute the survey dump request.
+    ///
+    /// If the kernel reports an interrupted or inconsistent dump
+    /// (`NLM_F_DUMP_INTR`) or messages are lost (`NLMSG_OVERRUN`), the stream
+    /// yields [`Nl80211Error::IncompleteDump`]. Discard any entries already
+    /// yielded and retry the dump.
     pub async fn execute(
         self,
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>

@@ -27,6 +27,9 @@ impl Nl80211ScanHandle {
     }
 
     /// Retrieve the current scan data as parsed BSS entries.
+    ///
+    /// Returns [`Nl80211Error::IncompleteDump`] if the dump is interrupted or
+    /// messages are lost; discard any partial results and retry the dump.
     pub async fn dump_parsed(
         &self,
         if_index: u32,

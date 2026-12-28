@@ -26,6 +26,7 @@ pub enum ErrorKind {
     IoError,
     InvalidInput,
     NotFound,
+    IncompleteDump,
 }
 
 impl Display for ErrorKind {
@@ -39,6 +40,7 @@ impl Display for ErrorKind {
             Self::IoError => "io_error",
             Self::InvalidInput => "invalid_input",
             Self::NotFound => "not_found",
+            Self::IncompleteDump => "incomplete_dump",
         })
     }
 }
@@ -60,6 +62,9 @@ pub enum Nl80211Error {
     InvalidInput(String),
     NotFound(String),
     Bug(String),
+    /// The netlink dump was incomplete because messages were lost or the
+    /// dump was inconsistent; the operation can be retried.
+    IncompleteDump,
 }
 
 impl Display for Nl80211Error {
@@ -91,6 +96,10 @@ impl Display for Nl80211Error {
             Self::InvalidInput(msg) => write!(f, "Invalid input: {msg}"),
             Self::NotFound(msg) => write!(f, "Not found: {msg}"),
             Self::Bug(msg) => write!(f, "A bug in this crate: {msg}"),
+            Self::IncompleteDump => write!(
+                f,
+                "Netlink dump was incomplete or interrupted; retry the dump"
+            ),
         }
     }
 }
@@ -145,6 +154,7 @@ impl Nl80211Error {
             Self::InvalidInput(_) => ErrorKind::InvalidInput,
             Self::NotFound(_) => ErrorKind::NotFound,
             Self::Bug(_) => ErrorKind::Bug,
+            Self::IncompleteDump => ErrorKind::IncompleteDump,
         }
     }
 
@@ -345,9 +355,17 @@ mod tests {
             (ErrorKind::IoError, "io_error"),
             (ErrorKind::InvalidInput, "invalid_input"),
             (ErrorKind::NotFound, "not_found"),
+            (ErrorKind::IncompleteDump, "incomplete_dump"),
         ] {
             assert_eq!(name, kind.to_string());
         }
+    }
+
+    #[test]
+    fn display_names_incomplete_dump_correctly() {
+        let error = Nl80211Error::IncompleteDump;
+        assert!(error.to_string().contains("retry"));
+        assert_eq!(error.kind(), ErrorKind::IncompleteDump);
     }
 
     #[test]
