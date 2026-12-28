@@ -884,6 +884,19 @@ fn test_captured_new_scan_results_event() {
     );
 }
 
+#[test]
+fn test_scan_aborted_without_netdev() {
+    let msg = Nl80211Message::new(
+        Nl80211Command::ScanAborted,
+        vec![Nl80211Attr::Wiphy(3), Nl80211Attr::Wdev(0x03_0000_0001)],
+    );
+    let event = Nl80211Event::parse(wrap_event(msg)).expect("parse event");
+    assert_eq!(Nl80211EventKind::ScanAborted, event.kind);
+    assert_eq!(None, event.context.if_index);
+    assert_eq!(Some(3), event.context.wiphy);
+    assert_eq!(Some(0x03_0000_0001), event.context.wdev);
+}
+
 // An event command the enum does not model (NL80211_CMD_FRAME_TX_STATUS)
 // falls back to `Unknown`.
 #[test]
