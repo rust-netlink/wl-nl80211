@@ -114,6 +114,15 @@ pub struct Nl80211EventDisconnect {
     pub from_ap: bool,
 }
 
+/// A scheduled scan start, results or stop notification.
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub struct Nl80211EventSchedScan {
+    /// Request ID (`NL80211_ATTR_COOKIE`) identifying the scheduled scan,
+    /// when supplied by the kernel. Zero is a valid ID.
+    pub cookie: Option<u64>,
+}
+
 /// `NL80211_CMD_RADAR_DETECT` notification.
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
@@ -227,6 +236,12 @@ pub enum Nl80211EventKind {
     NewScanResults,
     /// `NL80211_CMD_SCAN_ABORTED` event. Partial results may be available.
     ScanAborted,
+    /// `NL80211_CMD_START_SCHED_SCAN` notification.
+    SchedScanStart(Nl80211EventSchedScan),
+    /// `NL80211_CMD_SCHED_SCAN_RESULTS`: scheduled scan results are available.
+    SchedScanResults(Nl80211EventSchedScan),
+    /// `NL80211_CMD_SCHED_SCAN_STOPPED`: the scheduled scan has stopped.
+    SchedScanStopped(Nl80211EventSchedScan),
     /// `NL80211_CMD_EXTERNAL_AUTH` event.
     ExternalAuth(Nl80211EventExternalAuth),
     /// `NL80211_CMD_SET_WOWLAN` wake notification.
@@ -327,6 +342,15 @@ impl Nl80211EventKind {
             Nl80211Command::TriggerScan => Self::ScanStart,
             Nl80211Command::NewScanResults => Self::NewScanResults,
             Nl80211Command::ScanAborted => Self::ScanAborted,
+            Nl80211Command::StartSchedScan => {
+                Self::SchedScanStart(parse_sched_scan(&msg))
+            }
+            Nl80211Command::SchedScanResults => {
+                Self::SchedScanResults(parse_sched_scan(&msg))
+            }
+            Nl80211Command::SchedScanStopped => {
+                Self::SchedScanStopped(parse_sched_scan(&msg))
+            }
             Nl80211Command::Authenticate => {
                 Self::Authenticated(parse_authenticate(&msg))
             }
@@ -387,6 +411,14 @@ fn parse_disconnect(msg: &Nl80211Message) -> Nl80211EventDisconnect {
         reason: attr_reason(msg),
         from_ap,
     }
+}
+
+fn parse_sched_scan(msg: &Nl80211Message) -> Nl80211EventSchedScan {
+    let cookie = msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::Cookie(cookie) => Some(*cookie),
+        _ => None,
+    });
+    Nl80211EventSchedScan { cookie }
 }
 
 fn parse_radar_detect(msg: &Nl80211Message) -> Option<Nl80211EventRadarDetect> {

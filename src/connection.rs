@@ -18,7 +18,7 @@ const NL80211_FAMILY_NAME: &str = "nl80211";
 pub enum Nl80211MulticastGroup {
     /// `config` group: interface/connection configuration events.
     Config,
-    /// `scan` group: scan start / new scan results events.
+    /// `scan` group: scan and scheduled scan notifications.
     Scan,
     /// `regulatory` group: regulatory domain change events.
     Regulatory,
