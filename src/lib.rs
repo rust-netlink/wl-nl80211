@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+#![warn(missing_docs)]
+
 //! High-level API for the Linux kernel nl80211 generic-netlink family.
 //!
 //! # Dump consistency
