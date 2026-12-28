@@ -25,6 +25,7 @@ impl Nl80211InterfaceNewRequest {
         Self { handle, attributes }
     }
 
+    /// Send the `NL80211_CMD_NEW_INTERFACE` request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Self { handle, attributes } = self;
 

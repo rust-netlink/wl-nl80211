@@ -7,6 +7,7 @@ use netlink_packet_core::{NLA_TYPE_MASK, Nla};
 
 use crate::{Nl80211Attr, Nl80211Ssid};
 
+/// Builder for nl80211 attribute lists typed by the request builder `T`.
 #[derive(Debug)]
 pub struct Nl80211AttrsBuilder<T> {
     attribute_map: HashMap<u16, Vec<Nl80211Attr>>,
@@ -20,6 +21,7 @@ impl<T> Default for Nl80211AttrsBuilder<T> {
 }
 
 impl<T> Nl80211AttrsBuilder<T> {
+    /// Create an empty attribute builder.
     pub fn new() -> Self {
         Self {
             attribute_map: HashMap::new(),
@@ -35,6 +37,8 @@ impl<T> Nl80211AttrsBuilder<T> {
         ret
     }
 
+    /// Append an attribute of the given kind, preserving attributes added
+    /// earlier with the same kind.
     pub fn append(self, attr: Nl80211Attr) -> Self {
         let mut ret = self;
         ret.attribute_map
@@ -44,6 +48,7 @@ impl<T> Nl80211AttrsBuilder<T> {
         ret
     }
 
+    /// Remove all attributes matching the bare netlink attribute kind `kind`.
     pub fn remove(self, kind: u16) -> Self {
         let mut ret = self;
         // Accept both bare and flag-bearing attribute kinds.
@@ -51,6 +56,8 @@ impl<T> Nl80211AttrsBuilder<T> {
         ret
     }
 
+    /// Return attributes sorted by bare netlink attribute kind, preserving
+    /// insertion order within the same kind.
     pub fn build(self) -> Vec<Nl80211Attr> {
         let mut data = self;
         let mut ret: Vec<Nl80211Attr> = Vec::new();
@@ -62,10 +69,12 @@ impl<T> Nl80211AttrsBuilder<T> {
         ret
     }
 
+    /// Set the interface index (`NL80211_ATTR_IFINDEX`).
     pub fn if_index(self, if_index: u32) -> Self {
         self.replace(Nl80211Attr::IfIndex(if_index))
     }
 
+    /// Set the SSID (`NL80211_ATTR_SSID`), replacing any previous SSID.
     pub fn ssid(self, ssid: impl Into<Nl80211Ssid>) -> Self {
         self.replace(Nl80211Attr::Ssid(ssid.into()))
     }

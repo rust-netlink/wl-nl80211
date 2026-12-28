@@ -17,16 +17,26 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct Nl80211IfaceParsed {
+    /// Interface index (`NL80211_ATTR_IFINDEX`).
     pub if_index: Option<u32>,
+    /// Interface name (`NL80211_ATTR_IFNAME`).
     pub if_name: Option<String>,
+    /// Wiphy index (`NL80211_ATTR_WIPHY`).
     pub wiphy: Option<u32>,
+    /// Interface type (`NL80211_ATTR_IFTYPE`).
     pub iftype: Option<Nl80211Iftype>,
+    /// MAC address (`NL80211_ATTR_MAC`).
     pub mac: Option<[u8; ETH_ALEN]>,
+    /// Transmit power setting
+    /// (`NL80211_ATTR_WIPHY_TX_POWER_SETTING`).
     pub tx_power_setting: Option<Nl80211TxPowerSetting>,
     /// Transmit power level in mBm (`NL80211_ATTR_WIPHY_TX_POWER_LEVEL`).
     pub tx_power_level: Option<u32>,
+    /// Whether 4-address mode is enabled (`NL80211_ATTR_4ADDR`).
     pub use_4addr: Option<bool>,
+    /// Wireless device identifier (`NL80211_ATTR_WDEV`).
     pub wdev: Option<u64>,
+    /// Wiphy generation counter (`NL80211_ATTR_GENERATION`).
     pub generation: Option<u32>,
 }
 

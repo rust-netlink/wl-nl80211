@@ -15,18 +15,32 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct Nl80211ScanParsed {
+    /// Interface index (`NL80211_ATTR_IFINDEX`).
     pub if_index: Option<u32>,
     /// SSIDs to probe for during an active scan. `None` means no
     /// `NL80211_ATTR_SCAN_SSIDS` (passive scan).
     pub ssids: Option<Vec<Nl80211Ssid>>,
+    /// Scan flags (`NL80211_ATTR_SCAN_FLAGS`).
     pub scan_flags: Option<Nl80211ScanFlags>,
+    /// Scan frequencies in MHz (`NL80211_ATTR_SCAN_FREQUENCIES`).
     pub frequencies: Option<Vec<u32>>,
+    /// Measurement duration per channel in TUs
+    /// (`NL80211_ATTR_MEASUREMENT_DURATION`).
     pub measurement_duration: Option<u16>,
+    /// Interval between scheduled scan iterations in milliseconds
+    /// (`NL80211_ATTR_SCHED_SCAN_INTERVAL`).
     pub sched_scan_interval: Option<u32>,
+    /// Delay before the first scheduled scan iteration in seconds
+    /// (`NL80211_ATTR_SCHED_SCAN_DELAY`).
     pub sched_scan_delay: Option<u32>,
+    /// Scheduled scan match sets (`NL80211_ATTR_SCHED_SCAN_MATCH`).
     pub sched_scan_matches: Option<Vec<Nl80211SchedScanMatch>>,
+    /// Scheduled scan plans (`NL80211_ATTR_SCHED_SCAN_PLANS`).
     pub sched_scan_plans: Option<Vec<Nl80211SchedScanPlan>>,
+    /// Whether the requesting socket owns the scan
+    /// (`NL80211_ATTR_SOCKET_OWNER`).
     pub socket_owner: Option<bool>,
+    /// Extra information element(s) (`NL80211_ATTR_IE`).
     pub ie: Option<Vec<u8>>,
 }
 

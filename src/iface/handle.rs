@@ -11,9 +11,11 @@ use crate::{
     Nl80211InterfaceVendorRequest, Nl80211WiphySetRequest,
 };
 
+/// A handle for interface management commands (`iw dev`).
 #[derive(Debug, Clone)]
 pub struct Nl80211InterfaceHandle(Nl80211Handle);
 
+/// Builder for `NL80211_CMD_SET_INTERFACE` attributes.
 #[derive(Debug)]
 pub struct Nl80211Interface;
 
@@ -74,6 +76,7 @@ impl Nl80211Vendor {
 }
 
 impl Nl80211InterfaceHandle {
+    /// Create an interface handle sharing the underlying connection.
     pub fn new(handle: Nl80211Handle) -> Self {
         Nl80211InterfaceHandle(handle)
     }

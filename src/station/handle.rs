@@ -5,10 +5,12 @@ use crate::{
     Nl80211StationGetRequest,
 };
 
+/// A handle for station query commands (`iw dev DEV station`).
 #[derive(Debug, Clone)]
 pub struct Nl80211StationHandle(Nl80211Handle);
 
 impl Nl80211StationHandle {
+    /// Create a station handle sharing the underlying connection.
     pub fn new(handle: Nl80211Handle) -> Self {
         Nl80211StationHandle(handle)
     }

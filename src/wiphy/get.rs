@@ -10,6 +10,7 @@ use crate::{
     Nl80211WiphyParsed, nl80211_execute,
 };
 
+/// Sends an `NL80211_CMD_GET_WIPHY` dump request.
 #[derive(Debug, Clone)]
 pub struct Nl80211WiphyGetRequest {
     handle: Nl80211Handle,

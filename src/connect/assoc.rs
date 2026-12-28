@@ -131,6 +131,7 @@ impl Nl80211AttrsBuilder<Nl80211Associate> {
     }
 }
 
+/// Sends an `NL80211_CMD_ASSOCIATE` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211AssociateRequest {
     handle: Nl80211Handle,

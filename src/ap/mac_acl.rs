@@ -45,6 +45,7 @@ impl Nl80211MacAclRequest {
         Self { handle, attributes }
     }
 
+    /// Send the `NL80211_CMD_SET_MAC_ACL` request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Self { handle, attributes } = self;
         nl80211_execute_ack(

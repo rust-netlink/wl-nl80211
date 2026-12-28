@@ -53,6 +53,7 @@ impl Nl80211AttrsBuilder<Nl80211Pmksa> {
     }
 }
 
+/// Sends an `NL80211_CMD_SET_PMKSA` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211SetPmksaRequest {
     handle: Nl80211Handle,
@@ -80,6 +81,7 @@ impl Nl80211SetPmksaRequest {
     }
 }
 
+/// Sends an `NL80211_CMD_DEL_PMKSA` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211DelPmksaRequest {
     handle: Nl80211Handle,
@@ -104,6 +106,7 @@ impl Nl80211DelPmksaRequest {
     }
 }
 
+/// Sends an `NL80211_CMD_FLUSH_PMKSA` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211FlushPmksaRequest {
     handle: Nl80211Handle,
@@ -150,6 +153,7 @@ impl Nl80211AttrsBuilder<Nl80211Pmk> {
     }
 }
 
+/// Sends an `NL80211_CMD_SET_PMK` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211SetPmkRequest {
     handle: Nl80211Handle,
@@ -174,6 +178,7 @@ impl Nl80211SetPmkRequest {
     }
 }
 
+/// Sends an `NL80211_CMD_DEL_PMK` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211DelPmkRequest {
     handle: Nl80211Handle,

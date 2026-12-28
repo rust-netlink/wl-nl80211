@@ -170,6 +170,7 @@ impl Nl80211AttrsBuilder<Nl80211Connect> {
     }
 }
 
+/// Sends an `NL80211_CMD_CONNECT` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211ConnectRequest {
     handle: Nl80211Handle,

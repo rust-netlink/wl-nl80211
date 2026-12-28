@@ -166,6 +166,7 @@ impl Nl80211StartApRequest {
         Self { handle, attributes }
     }
 
+    /// Send the `NL80211_CMD_START_AP` request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Self { handle, attributes } = self;
         nl80211_execute_ack(
@@ -204,6 +205,7 @@ impl Nl80211StopApRequest {
         Self { handle, attributes }
     }
 
+    /// Send the `NL80211_CMD_STOP_AP` request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Self { handle, attributes } = self;
         nl80211_execute_ack(

@@ -6,10 +6,12 @@ use crate::{
     Nl80211WiphyParsed, Nl80211WiphySetRequest,
 };
 
+/// A handle for wiphy commands (`iw phy`).
 #[derive(Debug, Clone)]
 pub struct Nl80211WiphyHandle(Nl80211Handle);
 
 impl Nl80211WiphyHandle {
+    /// Create a wiphy handle sharing the underlying connection.
     pub fn new(handle: Nl80211Handle) -> Self {
         Nl80211WiphyHandle(handle)
     }

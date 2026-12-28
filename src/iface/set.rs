@@ -7,6 +7,7 @@ use crate::{
     nl80211_execute_ack,
 };
 
+/// Sends an `NL80211_CMD_SET_INTERFACE` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211InterfaceSetRequest {
     handle: Nl80211Handle,
@@ -21,6 +22,7 @@ impl Nl80211InterfaceSetRequest {
         Self { handle, attributes }
     }
 
+    /// Send the `NL80211_CMD_SET_INTERFACE` request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Nl80211InterfaceSetRequest { handle, attributes } = self;
 

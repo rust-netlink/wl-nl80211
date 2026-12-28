@@ -9,6 +9,7 @@ use crate::{
     nl80211_execute,
 };
 
+/// Sends an `NL80211_CMD_GET_SURVEY` dump request.
 #[derive(Debug, Clone)]
 pub struct Nl80211SurveyGetRequest {
     handle: Nl80211Handle,

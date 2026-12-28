@@ -9,10 +9,12 @@ use crate::{
     Nl80211Handle, Nl80211Message, nl80211_execute, nl80211_execute_ack,
 };
 
+/// A handle for regulatory-domain commands.
 #[derive(Debug, Clone)]
 pub struct Nl80211RegHandle(Nl80211Handle);
 
 impl Nl80211RegHandle {
+    /// Create a regulatory-domain handle sharing the underlying connection.
     pub fn new(handle: Nl80211Handle) -> Self {
         Self(handle)
     }
@@ -102,6 +104,7 @@ impl Nl80211RegSetRequest {
         Self { handle, attributes }
     }
 
+    /// Send the `NL80211_CMD_REQ_SET_REG` request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Self { handle, attributes } = self;
         nl80211_execute_ack(

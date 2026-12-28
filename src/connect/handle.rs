@@ -18,6 +18,7 @@ use crate::{
 pub struct Nl80211ConnectionHandle(Nl80211Handle);
 
 impl Nl80211ConnectionHandle {
+    /// Create a connection handle sharing the underlying connection.
     pub fn new(handle: Nl80211Handle) -> Self {
         Nl80211ConnectionHandle(handle)
     }

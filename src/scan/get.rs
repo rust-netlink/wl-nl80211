@@ -9,6 +9,7 @@ use crate::{
     nl80211_execute,
 };
 
+/// Sends an `NL80211_CMD_GET_SCAN` dump request.
 #[derive(Debug, Clone)]
 pub struct Nl80211ScanGetRequest {
     handle: Nl80211Handle,

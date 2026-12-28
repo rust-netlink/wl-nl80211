@@ -11,6 +11,7 @@ use crate::{
 
 const STATION_GET_FLAGS: u16 = NLM_F_REQUEST;
 
+/// Sends a targeted `NL80211_CMD_GET_STATION` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211StationGetRequest {
     handle: Nl80211Handle,
@@ -31,6 +32,7 @@ impl Nl80211StationGetRequest {
         }
     }
 
+    /// Execute the station get request.
     pub async fn execute(
         self,
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>

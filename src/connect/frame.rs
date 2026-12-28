@@ -40,6 +40,7 @@ impl Nl80211AttrsBuilder<Nl80211Frame> {
     }
 }
 
+/// Sends an `NL80211_CMD_FRAME` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211FrameRequest {
     handle: Nl80211Handle,
@@ -108,6 +109,7 @@ impl Nl80211AttrsBuilder<Nl80211RegisterFrame> {
     }
 }
 
+/// Sends an `NL80211_CMD_REGISTER_FRAME` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211RegisterFrameRequest {
     handle: Nl80211Handle,
@@ -177,6 +179,7 @@ impl Nl80211AttrsBuilder<Nl80211ControlPortFrame> {
     }
 }
 
+/// Sends an `NL80211_CMD_CONTROL_PORT_FRAME` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211ControlPortFrameRequest {
     handle: Nl80211Handle,
