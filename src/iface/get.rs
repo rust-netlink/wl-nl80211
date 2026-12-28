@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 
 use futures_core::TryStream;
+use futures_util::TryStreamExt;
 use netlink_packet_core::{NLM_F_DUMP, NLM_F_REQUEST};
 use netlink_packet_generic::GenlMessage;
 
 use crate::{
-    Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Handle, Nl80211Message,
-    nl80211_execute,
+    Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Handle,
+    Nl80211IfaceParsed, Nl80211Message, nl80211_execute,
 };
 
 /// Sends an `NL80211_CMD_GET_INTERFACE` request or dump.
@@ -45,5 +46,19 @@ impl Nl80211InterfaceGetRequest {
             Nl80211Message::new(Nl80211Command::GetInterface, attributes);
 
         nl80211_execute(&handle, nl80211_msg, flags).await
+    }
+
+    /// Execute the request and parse each interface reply.
+    ///
+    /// Returns [`Nl80211Error::IncompleteDump`] instead of partial results
+    /// if the dump is interrupted or messages are lost.
+    pub async fn execute_parsed(
+        self,
+    ) -> Result<Vec<Nl80211IfaceParsed>, Nl80211Error> {
+        self.execute()
+            .await
+            .map_ok(|msg| Nl80211IfaceParsed::from(msg.payload))
+            .try_collect()
+            .await
     }
 }
