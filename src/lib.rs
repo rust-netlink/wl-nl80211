@@ -80,9 +80,9 @@ pub use self::event::{
     Nl80211Event, Nl80211EventAssociated, Nl80211EventAuthenticated,
     Nl80211EventConnectResult, Nl80211EventContext, Nl80211EventCqmRssi,
     Nl80211EventDisconnect, Nl80211EventExternalAuth, Nl80211EventKind,
-    Nl80211EventRadarDetect, Nl80211EventRegChange, Nl80211EventRekeyOffload,
-    Nl80211EventSchedScan, Nl80211EventStationDeleted,
-    Nl80211EventWiphyRegChange,
+    Nl80211EventLinksRemoved, Nl80211EventRadarDetect, Nl80211EventRegChange,
+    Nl80211EventRekeyOffload, Nl80211EventSchedScan,
+    Nl80211EventStationDeleted, Nl80211EventWiphyRegChange,
 };
 pub use self::handle::Nl80211Handle;
 pub use self::iface::{
