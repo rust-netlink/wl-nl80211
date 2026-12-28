@@ -25,11 +25,12 @@ use crate::{
     Ieee80211AkmSuite, Ieee80211AuthFrame, Ieee80211EapolFrame, Ieee80211Frame,
     Ieee80211ReasonCode, Ieee80211StatusCode, Nl80211Command, Nl80211CqmAttr,
     Nl80211Error, Nl80211Event, Nl80211EventContext, Nl80211EventDisconnect,
-    Nl80211EventKind, Nl80211EventRadarDetect, Nl80211EventRegChange,
-    Nl80211EventRekeyOffload, Nl80211EventSchedScan,
+    Nl80211EventKind, Nl80211EventLinksRemoved, Nl80211EventRadarDetect,
+    Nl80211EventRegChange, Nl80211EventRekeyOffload, Nl80211EventSchedScan,
     Nl80211EventStationDeleted, Nl80211EventWiphyRegChange,
-    Nl80211ExternalAuthAction, Nl80211Message, Nl80211RadarEvent,
-    Nl80211RekeyData, Nl80211Ssid, Nl80211TimeoutReason, Nl80211WowlanTrigger,
+    Nl80211ExternalAuthAction, Nl80211Message, Nl80211MloLink,
+    Nl80211RadarEvent, Nl80211RekeyData, Nl80211Ssid, Nl80211TimeoutReason,
+    Nl80211WowlanTrigger,
 };
 
 // Ieee80211StatusCode: known IEEE 802.11 status codes map to named variants,
@@ -564,6 +565,46 @@ fn test_captured_station_deleted_event() {
         Nl80211EventKind::StationDeleted(Nl80211EventStationDeleted { mac }),
         event.kind
     );
+}
+
+#[test]
+fn test_mlo_links_removed() {
+    let msg = Nl80211Message::new(
+        Nl80211Command::LinksRemoved,
+        vec![
+            Nl80211Attr::IfIndex(7),
+            Nl80211Attr::Wiphy(1),
+            Nl80211Attr::MloLinks(vec![
+                Nl80211MloLink::new(1, vec![Nl80211Attr::MloLinkId(0)]),
+                Nl80211MloLink::new(4, vec![Nl80211Attr::MloLinkId(3)]),
+            ]),
+        ],
+    );
+    let event = Nl80211Event::parse(wrap_event(msg)).expect("parse event");
+    assert_eq!(Some(7), event.context.if_index);
+    assert_eq!(
+        Nl80211EventKind::LinksRemoved(Nl80211EventLinksRemoved {
+            link_ids: vec![0, 3],
+        }),
+        event.kind
+    );
+}
+
+#[test]
+fn test_incomplete_mlo_links_removed_is_unknown() {
+    for attrs in [
+        vec![],
+        vec![Nl80211Attr::MloLinks(vec![])],
+        vec![Nl80211Attr::MloLinks(vec![
+            Nl80211MloLink::new(1, vec![Nl80211Attr::MloLinkId(0)]),
+            Nl80211MloLink::new(4, vec![Nl80211Attr::Mac([0x02; 6])]),
+        ])],
+    ] {
+        let msg = Nl80211Message::new(Nl80211Command::LinksRemoved, attrs);
+        let event =
+            Nl80211Event::parse(wrap_event(msg.clone())).expect("parse event");
+        assert_eq!(Nl80211EventKind::Unknown(msg), event.kind);
+    }
 }
 
 // NL80211_CMD_DEAUTHENTICATE (39) event: the AP deauthenticated the STA

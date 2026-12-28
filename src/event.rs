@@ -158,6 +158,14 @@ pub struct Nl80211EventStationDeleted {
     pub mac: [u8; ETH_ALEN],
 }
 
+/// `NL80211_CMD_LINKS_REMOVED` notification during Multi-Link reconfiguration.
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub struct Nl80211EventLinksRemoved {
+    /// IDs of the removed links (`NL80211_ATTR_MLO_LINK_ID`).
+    pub link_ids: Vec<u8>,
+}
+
 /// `NL80211_CMD_NOTIFY_CQM` notification.
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
@@ -259,6 +267,8 @@ pub enum Nl80211EventKind {
     WiphyRegChange(Nl80211EventWiphyRegChange),
     /// `NL80211_CMD_DEL_STATION` notification.
     StationDeleted(Nl80211EventStationDeleted),
+    /// `NL80211_CMD_LINKS_REMOVED`: links removed from an MLO association.
+    LinksRemoved(Nl80211EventLinksRemoved),
     /// An unclassified event, preserving all attributes from the message.
     Unknown(Nl80211Message),
 }
@@ -397,6 +407,10 @@ impl Nl80211EventKind {
                 Some(event) => Self::StationDeleted(event),
                 None => Self::Unknown(msg),
             },
+            Nl80211Command::LinksRemoved => match parse_links_removed(&msg) {
+                Some(event) => Self::LinksRemoved(event),
+                None => Self::Unknown(msg),
+            },
             _ => Self::Unknown(msg),
         })
     }
@@ -441,6 +455,28 @@ fn parse_station_deleted(
         _ => None,
     })?;
     Some(Nl80211EventStationDeleted { mac })
+}
+
+fn parse_links_removed(
+    msg: &Nl80211Message,
+) -> Option<Nl80211EventLinksRemoved> {
+    let links = msg.attributes.iter().find_map(|attr| match attr {
+        Nl80211Attr::MloLinks(links) => Some(links),
+        _ => None,
+    })?;
+    if links.is_empty() {
+        return None;
+    }
+
+    let mut link_ids = Vec::with_capacity(links.len());
+    for link in links {
+        let id = link.attributes.iter().find_map(|attr| match attr {
+            Nl80211Attr::MloLinkId(id) => Some(*id),
+            _ => None,
+        })?;
+        link_ids.push(id);
+    }
+    Some(Nl80211EventLinksRemoved { link_ids })
 }
 
 fn attr_reg_alpha2(msg: &Nl80211Message) -> Option<[u8; 2]> {
