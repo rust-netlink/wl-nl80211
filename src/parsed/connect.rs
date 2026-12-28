@@ -18,7 +18,10 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct Nl80211ConnectParsed {
+    /// Interface index (`NL80211_ATTR_IFINDEX`).
     pub if_index: Option<u32>,
+    /// SSID to connect, authenticate or associate with
+    /// (`NL80211_ATTR_SSID`).
     pub ssid: Option<Nl80211Ssid>,
     /// BSSID of the target AP (`NL80211_ATTR_MAC`).
     pub mac: Option<[u8; ETH_ALEN]>,
@@ -27,19 +30,42 @@ pub struct Nl80211ConnectParsed {
     pub prev_bssid: Option<[u8; ETH_ALEN]>,
     /// Channel frequency in MHz (`NL80211_ATTR_WIPHY_FREQ`).
     pub frequency: Option<u32>,
+    /// Authentication type (`NL80211_ATTR_AUTH_TYPE`).
     pub auth_type: Option<Nl80211AuthType>,
+    /// Enabled WPA/RSN version(s) (`NL80211_ATTR_WPA_VERSIONS`).
     pub wpa_versions: Option<Nl80211WpaVersions>,
+    /// Unicast (pairwise) cipher suite(s)
+    /// (`NL80211_ATTR_CIPHER_SUITES_PAIRWISE`).
     pub ciphers_pairwise: Option<Vec<Ieee80211CipherSuite>>,
+    /// Group (broadcast/multicast) cipher suite
+    /// (`NL80211_ATTR_CIPHER_SUITE_GROUP`).
     pub cipher_group: Option<Ieee80211CipherSuite>,
+    /// Authentication and Key Management (AKM) suite(s)
+    /// (`NL80211_ATTR_AKM_SUITES`).
     pub akm_suites: Option<Vec<Ieee80211AkmSuite>>,
+    /// Whether the target BSS is privacy-enabled (`NL80211_ATTR_PRIVACY`).
     pub privacy: Option<bool>,
+    /// Management frame protection mode (`NL80211_ATTR_USE_MFP`).
     pub use_mfp: Option<Nl80211UseMfp>,
+    /// Whether userspace controls the IEEE 802.1X port
+    /// (`NL80211_ATTR_CONTROL_PORT`).
     pub control_port: Option<bool>,
+    /// EtherType of control port frames
+    /// (`NL80211_ATTR_CONTROL_PORT_ETHERTYPE`).
     pub control_port_ethertype: Option<EthernetProtocol>,
+    /// Whether control port frames are sent over nl80211
+    /// (`NL80211_ATTR_CONTROL_PORT_OVER_NL80211`).
     pub control_port_over_nl80211: Option<bool>,
+    /// Whether control port frames with a custom EtherType are sent
+    /// unencrypted (`NL80211_ATTR_CONTROL_PORT_NO_ENCRYPT`).
     pub control_port_no_encrypt: Option<bool>,
+    /// Whether the requesting socket owns the connection
+    /// (`NL80211_ATTR_SOCKET_OWNER`).
     pub socket_owner: Option<bool>,
+    /// Whether userspace performs authentication externally
+    /// (`NL80211_ATTR_EXTERNAL_AUTH_SUPPORT`).
     pub external_auth_support: Option<bool>,
+    /// Extra information element(s) (`NL80211_ATTR_IE`).
     pub ie: Option<Vec<u8>>,
     /// Authentication data for `NL80211_CMD_AUTHENTICATE` (e.g. the SAE
     /// commit or confirm body).

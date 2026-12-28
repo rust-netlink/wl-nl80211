@@ -18,14 +18,23 @@ use crate::{Nl80211Attr, Nl80211KeyAttr, Nl80211Message, Nl80211RekeyData};
 #[derive(Clone, Copy, Eq, PartialEq, Debug)]
 #[non_exhaustive]
 pub enum ErrorKind {
+    /// An internal invariant was violated.
     Bug,
+    /// The kernel returned a netlink error message.
     NetlinkError,
+    /// A request failed before a netlink error could be received.
     RequestFailed,
+    /// A netlink message could not be decoded.
     DecodeError,
+    /// A netlink message could not be encoded.
     EncodeError,
+    /// The netlink socket failed with an I/O error.
     IoError,
+    /// The caller supplied an invalid configuration or argument.
     InvalidInput,
+    /// The requested object was not found.
     NotFound,
+    /// A dump was interrupted or messages were lost; retry it.
     IncompleteDump,
 }
 
@@ -45,22 +54,37 @@ impl Display for ErrorKind {
     }
 }
 
+/// Error returned by nl80211 requests, parsing and connection setup.
+///
+/// This enum is `#[non_exhaustive]`, a `match` on it needs a wildcard arm.
+/// Use [`Self::kind()`] to classify an error without matching every variant.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Nl80211Error {
+    /// Received a netlink message payload the request did not expect.
     UnexpectedMessage(NetlinkMessage<GenlMessage<Nl80211Message>>),
+    /// Received an unexpected raw generic netlink message.
     UnexpectedRawMessage(NetlinkMessage<RawGenlMessage>),
+    /// The kernel replied with a netlink error message.
     NetlinkError {
+        /// The kernel error message with any echoed request removed.
         error: ErrorMessage,
         /// Redacted copy of the structured request which triggered the error.
         request: Option<Box<NetlinkMessage<GenlMessage<Nl80211Message>>>>,
     },
+    /// A netlink request failed.
     RequestFailed(String),
+    /// Failed to decode a netlink message.
     DecodeFailed(DecodeError),
+    /// Failed to encode a netlink request.
     EncodeFailed(EncodeError),
+    /// A netlink socket I/O operation failed.
     IoError(io::Error),
+    /// The supplied configuration or argument is invalid.
     InvalidInput(String),
+    /// The requested object was not found.
     NotFound(String),
+    /// An internal bug was detected.
     Bug(String),
     /// The netlink dump was incomplete because messages were lost or the
     /// dump was inconsistent; the operation can be retried.
@@ -141,6 +165,7 @@ impl From<DecodeError> for Nl80211Error {
 }
 
 impl Nl80211Error {
+    /// Return the high-level category of this error.
     pub fn kind(&self) -> ErrorKind {
         match self {
             Self::UnexpectedMessage(_) | Self::UnexpectedRawMessage(_) => {
@@ -174,6 +199,7 @@ impl Nl80211Error {
         }
     }
 
+    /// Create an [`Self::InvalidInput`] error.
     pub fn invalid_input(msg: impl Into<String>) -> Self {
         Self::InvalidInput(msg.into())
     }

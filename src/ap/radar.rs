@@ -50,6 +50,7 @@ impl Nl80211RadarDetectRequest {
         Self { handle, attributes }
     }
 
+    /// Send the `NL80211_CMD_RADAR_DETECT` request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Self { handle, attributes } = self;
         nl80211_execute_ack(

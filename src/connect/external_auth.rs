@@ -44,6 +44,7 @@ impl Nl80211AttrsBuilder<Nl80211ExternalAuth> {
     }
 }
 
+/// Sends an `NL80211_CMD_EXTERNAL_AUTH` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211ExternalAuthRequest {
     handle: Nl80211Handle,

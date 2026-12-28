@@ -12,10 +12,12 @@ use crate::{
     Nl80211WiphyParsed,
 };
 
+/// A handle for scan commands (`iw dev DEV scan`).
 #[derive(Debug, Clone)]
 pub struct Nl80211ScanHandle(Nl80211Handle);
 
 impl Nl80211ScanHandle {
+    /// Create a scan handle sharing the underlying connection.
     pub fn new(handle: Nl80211Handle) -> Self {
         Nl80211ScanHandle(handle)
     }
@@ -138,6 +140,8 @@ impl Nl80211ScanHandle {
     }
 }
 
+/// Builder for `NL80211_CMD_TRIGGER_SCAN` and
+/// `NL80211_CMD_START_SCHED_SCAN` attributes.
 #[derive(Debug)]
 pub struct Nl80211Scan;
 
@@ -163,6 +167,7 @@ impl Nl80211AttrsBuilder<Nl80211Scan> {
         ))
     }
 
+    /// Scan flags (`NL80211_ATTR_SCAN_FLAGS`).
     pub fn scan_flags(self, flags: Nl80211ScanFlags) -> Self {
         self.replace(Nl80211Attr::ScanFlags(flags))
     }

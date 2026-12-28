@@ -9,7 +9,7 @@ use crate::{
 };
 
 macro_rules! station_builder {
-    ($name:ident, $req:ident, $cmd:expr, $doc:literal) => {
+    ($name:ident, $req:ident, $cmd:expr, $doc:literal, $req_doc:literal) => {
         #[doc = $doc]
         #[derive(Debug)]
         pub struct $name;
@@ -26,6 +26,7 @@ macro_rules! station_builder {
             }
         }
 
+        #[doc = $req_doc]
         #[derive(Debug, Clone)]
         pub struct $req {
             handle: Nl80211Handle,
@@ -40,6 +41,7 @@ macro_rules! station_builder {
                 Self { handle, attributes }
             }
 
+            /// Send the station request.
             pub async fn execute(self) -> Result<(), Nl80211Error> {
                 let Self { handle, attributes } = self;
                 nl80211_execute_ack(
@@ -123,19 +125,22 @@ station_builder!(
     Nl80211StationAdd,
     Nl80211StationAddRequest,
     Nl80211Command::NewStation,
-    "Builder for `NL80211_CMD_NEW_STATION`."
+    "Builder for `NL80211_CMD_NEW_STATION`.",
+    "Sends an `NL80211_CMD_NEW_STATION` request."
 );
 station_builder!(
     Nl80211StationSet,
     Nl80211StationSetRequest,
     Nl80211Command::SetStation,
-    "Builder for `NL80211_CMD_SET_STATION`."
+    "Builder for `NL80211_CMD_SET_STATION`.",
+    "Sends an `NL80211_CMD_SET_STATION` request."
 );
 station_builder!(
     Nl80211StationDel,
     Nl80211StationDelRequest,
     Nl80211Command::DelStation,
-    "Builder for `NL80211_CMD_DEL_STATION`."
+    "Builder for `NL80211_CMD_DEL_STATION`.",
+    "Sends an `NL80211_CMD_DEL_STATION` request."
 );
 
 station_params_builder!(Nl80211StationAdd);

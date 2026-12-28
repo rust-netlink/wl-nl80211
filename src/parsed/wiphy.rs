@@ -18,30 +18,67 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct Nl80211WiphyParsed {
+    /// Wiphy index (`NL80211_ATTR_WIPHY`).
     pub wiphy: Option<u32>,
+    /// Wiphy name (`NL80211_ATTR_WIPHY_NAME`).
     pub wiphy_name: Option<String>,
+    /// Wiphy generation counter (`NL80211_ATTR_GENERATION`).
     pub generation: Option<u32>,
+    /// Maximum number of scan SSIDs (`NL80211_ATTR_MAX_NUM_SCAN_SSIDS`).
     pub max_num_scan_ssids: Option<u8>,
+    /// Maximum number of scheduled-scan SSIDs
+    /// (`NL80211_ATTR_MAX_NUM_SCHED_SCAN_SSIDS`).
     pub max_num_sched_scan_ssids: Option<u8>,
+    /// Maximum scan IE length in bytes (`NL80211_ATTR_MAX_SCAN_IE_LEN`).
     pub max_scan_ie_len: Option<u16>,
+    /// Maximum scheduled-scan IE length in bytes
+    /// (`NL80211_ATTR_MAX_SCHED_SCAN_IE_LEN`).
     pub max_sched_scan_ie_len: Option<u16>,
+    /// Maximum number of scheduled-scan match sets
+    /// (`NL80211_ATTR_MAX_MATCH_SETS`).
     pub max_match_sets: Option<u8>,
+    /// Maximum number of PMKIDs (`NL80211_ATTR_MAX_NUM_PMKIDS`).
     pub max_num_pmkids: Option<u8>,
+    /// Maximum number of scheduled-scan plans
+    /// (`NL80211_ATTR_MAX_NUM_SCHED_SCAN_PLANS`).
     pub max_num_sched_scan_plans: Option<u32>,
+    /// Maximum scheduled-scan plan interval in seconds
+    /// (`NL80211_ATTR_MAX_SCAN_PLAN_INTERVAL`).
     pub max_scan_plan_interval: Option<u32>,
+    /// Maximum scheduled-scan plan iterations
+    /// (`NL80211_ATTR_MAX_SCAN_PLAN_ITERATIONS`).
     pub max_scan_plan_iterations: Option<u32>,
+    /// Maximum number of AKM suites (`NL80211_ATTR_MAX_NUM_AKM_SUITES`).
     pub max_num_akm_suites: Option<u16>,
+    /// Maximum remain-on-channel duration in milliseconds
+    /// (`NL80211_ATTR_MAX_REMAIN_ON_CHANNEL_DURATION`).
     pub max_remain_on_channel_duration: Option<u32>,
+    /// Maximum number of channel switch counters
+    /// (`NL80211_ATTR_MAX_CSA_COUNTERS`).
     pub max_csa_counters: Option<u8>,
+    /// Supported commands (`NL80211_ATTR_SUPPORTED_COMMANDS`).
     pub supported_commands: Vec<Nl80211Command>,
+    /// Interface types supported by hardware
+    /// (`NL80211_ATTR_SUPPORTED_IFTYPES`).
     pub supported_iftypes: Vec<Nl80211Iftype>,
+    /// Interface types supported by software
+    /// (`NL80211_ATTR_SOFTWARE_IFTYPES`).
     pub software_iftypes: Vec<Nl80211Iftype>,
+    /// Supported interface combinations
+    /// (`NL80211_ATTR_INTERFACE_COMBINATIONS`).
     pub interface_combinations: Vec<Nl80211IfaceComb>,
+    /// Wiphy bands and channels (`NL80211_ATTR_WIPHY_BANDS`).
     pub bands: Vec<Nl80211Band>,
+    /// Configured band types (`NL80211_ATTR_BANDS`).
     pub band_types: Option<Nl80211BandTypes>,
+    /// Supported cipher suites (`NL80211_ATTR_CIPHER_SUITES`).
     pub cipher_suites: Vec<Ieee80211CipherSuite>,
+    /// Driver feature flags (`NL80211_ATTR_FEATURE_FLAGS`).
     pub feature_flags: Option<Nl80211Features>,
+    /// Extended driver feature flags (`NL80211_ATTR_EXT_FEATURES`).
     pub ext_features: Vec<Nl80211ExtFeature>,
+    /// Supported WoWLAN triggers
+    /// (`NL80211_ATTR_WOWLAN_TRIGGERS_SUPPORTED`).
     pub wowlan_triggers_supported: Vec<Nl80211WowlanTriggerSupport>,
 }
 

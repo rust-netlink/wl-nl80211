@@ -7,6 +7,7 @@ use crate::{
     nl80211_execute_ack,
 };
 
+/// Sends an `NL80211_CMD_TRIGGER_SCAN` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211ScanTriggerRequest {
     handle: Nl80211Handle,
@@ -21,6 +22,7 @@ impl Nl80211ScanTriggerRequest {
         Nl80211ScanTriggerRequest { handle, attributes }
     }
 
+    /// Send the `NL80211_CMD_TRIGGER_SCAN` request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Nl80211ScanTriggerRequest { handle, attributes } = self;
 

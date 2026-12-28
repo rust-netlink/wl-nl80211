@@ -7,6 +7,7 @@ use crate::{
     nl80211_execute_ack,
 };
 
+/// Sends an `NL80211_CMD_START_SCHED_SCAN` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211ScanScheduleRequest {
     handle: Nl80211Handle,
@@ -21,6 +22,7 @@ impl Nl80211ScanScheduleRequest {
         Self { handle, attributes }
     }
 
+    /// Send the scheduled scan start request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Self { handle, attributes } = self;
 
@@ -32,6 +34,7 @@ impl Nl80211ScanScheduleRequest {
     }
 }
 
+/// Sends an `NL80211_CMD_STOP_SCHED_SCAN` request.
 #[derive(Debug, Clone)]
 pub struct Nl80211ScanScheduleStopRequest {
     handle: Nl80211Handle,
@@ -46,6 +49,7 @@ impl Nl80211ScanScheduleStopRequest {
         Self { handle, attributes }
     }
 
+    /// Send the scheduled scan stop request.
     pub async fn execute(self) -> Result<(), Nl80211Error> {
         let Self { handle, attributes } = self;
 

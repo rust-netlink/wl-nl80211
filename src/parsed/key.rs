@@ -16,6 +16,7 @@ const NL80211_KEY_SEQ_MAX_LEN: usize = 16;
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct Nl80211KeyParsed {
+    /// Interface index (`NL80211_ATTR_IFINDEX`).
     pub if_index: Option<u32>,
     /// Peer MAC address of a pairwise key (`NL80211_ATTR_MAC`).
     pub mac: Option<[u8; ETH_ALEN]>,
@@ -28,11 +29,19 @@ pub struct Nl80211KeyParsed {
     pub cipher: Option<Ieee80211CipherSuite>,
     /// Receive sequence counter (`NL80211_KEY_SEQ`).
     pub seq: Option<Vec<u8>>,
+    /// Key type (`NL80211_KEY_TYPE`).
     pub key_type: Option<Nl80211KeyType>,
+    /// Key mode (`NL80211_KEY_MODE`).
     pub key_mode: Option<u8>,
+    /// Whether this is the default key (`NL80211_KEY_DEFAULT`).
     pub default: Option<bool>,
+    /// Whether this is the default management key
+    /// (`NL80211_KEY_DEFAULT_MGMT`).
     pub default_mgmt: Option<bool>,
+    /// Whether this is the default beacon key
+    /// (`NL80211_KEY_DEFAULT_BEACON`).
     pub default_beacon: Option<bool>,
+    /// Default key types (`NL80211_KEY_DEFAULT_TYPES`).
     pub default_types: Option<Vec<Nl80211KeyDefaultType>>,
 }
 

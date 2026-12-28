@@ -27,6 +27,7 @@ impl Nl80211InterfaceVendorRequest {
         Self { handle, attributes }
     }
 
+    /// Send the vendor request and return the response stream.
     pub async fn execute(
         self,
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>

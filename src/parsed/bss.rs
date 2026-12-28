@@ -13,22 +13,34 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct Nl80211BssParsed {
+    /// BSSID of the BSS (`NL80211_BSS_BSSID`).
     pub bssid: Option<[u8; ETH_ALEN]>,
     /// Frequency in MHz.
     pub frequency: Option<u32>,
     /// Frequency offset in KHz.
     pub frequency_offset: Option<u32>,
+    /// Beacon interval in TUs (`NL80211_BSS_BEACON_INTERVAL`).
     pub beacon_interval: Option<u16>,
+    /// Capability information (`NL80211_BSS_CAPABILITY`).
     pub capability: Option<Ieee80211CapabilityInfo>,
     /// Signal strength in mBm (100 * dBm).
     pub signal_mbm: Option<i32>,
+    /// Signal strength in unspecified driver units scaled to 0..100.
     pub signal_unspec: Option<u8>,
+    /// BSS status when the BSS is in use (`NL80211_BSS_STATUS`).
     pub status: Option<u32>,
+    /// Age of the BSS entry in milliseconds (`NL80211_BSS_SEEN_MS_AGO`).
     pub seen_ms_ago: Option<u32>,
+    /// Control channel width (`NL80211_BSS_CHAN_WIDTH`).
     pub chan_width: Option<u32>,
+    /// TSF of the received probe response or beacon (`NL80211_BSS_TSF`).
     pub tsf: Option<u64>,
+    /// TSF of the last received beacon (`NL80211_BSS_BEACON_TSF`).
     pub beacon_tsf: Option<u64>,
+    /// `CLOCK_BOOTTIME` timestamp in nanoseconds when the entry was last
+    /// updated (`NL80211_BSS_LAST_SEEN_BOOTTIME`).
     pub last_seen_boottime: Option<u64>,
+    /// Bitmap of uses supported by the BSS (`NL80211_BSS_USE_FOR`).
     pub use_for: Option<Nl80211BssUseFor>,
     /// Raw `NL80211_BSS_INFORMATION_ELEMENTS`.
     pub information_elements: Option<Vec<u8>>,
