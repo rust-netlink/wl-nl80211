@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
+use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST, Nla};
 
 use crate::{
-    Nl80211Attr, Nl80211Command, Nl80211CqmAttr, Nl80211Error, Nl80211Handle,
-    Nl80211Message, nl80211_execute_ack,
+    Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command, Nl80211CqmAttr,
+    Nl80211Error, Nl80211Handle, Nl80211Message, builder::replace_nested_attr,
+    nl80211_execute_ack,
 };
 
 /// Helper to build the attribute list for a `NL80211_CMD_SET_CQM` request,
@@ -20,50 +21,60 @@ pub struct Nl80211Cqm;
 
 impl Nl80211Cqm {
     /// Start building a `NL80211_CMD_SET_CQM` request for `if_index`.
-    #[allow(clippy::new_ret_no_self)]
-    pub fn new(if_index: u32) -> Nl80211CqmRequestBuilder {
-        Nl80211CqmRequestBuilder {
-            if_index,
-            rssi_thold: None,
-            rssi_hyst: None,
-        }
+    pub fn new(if_index: u32) -> Nl80211AttrsBuilder<Self> {
+        Nl80211AttrsBuilder::<Self>::new()
+            .if_index(if_index)
+            .replace(Nl80211Attr::Cqm(Vec::new()))
     }
 }
 
-/// Builder for the attributes of a `NL80211_CMD_SET_CQM` request.
-#[derive(Debug)]
-pub struct Nl80211CqmRequestBuilder {
-    if_index: u32,
-    rssi_thold: Option<i32>,
-    rssi_hyst: Option<u32>,
-}
+impl Nl80211AttrsBuilder<Nl80211Cqm> {
+    fn update_cqm(self, update: impl FnOnce(&mut Vec<Nl80211CqmAttr>)) -> Self {
+        let kind = Nl80211Attr::Cqm(Vec::new()).kind_bare();
+        self.update_attr(kind, |attrs| {
+            if !matches!(attrs.first(), Some(Nl80211Attr::Cqm(_))) {
+                attrs.clear();
+                attrs.push(Nl80211Attr::Cqm(Vec::new()));
+            }
+            if let Some(Nl80211Attr::Cqm(cqm_attrs)) = attrs.first_mut() {
+                update(cqm_attrs);
+            }
+        })
+    }
 
-impl Nl80211CqmRequestBuilder {
     /// The RSSI threshold in dBm below which the kernel reports a LOW
     /// `NL80211_CMD_NOTIFY_CQM` event.
-    pub fn rssi_thold(mut self, thold: i32) -> Self {
-        self.rssi_thold = Some(thold);
-        self
+    pub fn rssi_thold(self, thold: i32) -> Self {
+        self.update_cqm(|cqm| {
+            replace_nested_attr(
+                cqm,
+                Nl80211CqmAttr::RssiThold(thold),
+                cqm_attr_rank,
+            )
+        })
     }
 
     /// The RSSI hysteresis in dBm; the kernel only reports the HIGH
     /// (recovered) event after the signal moved this far above the
     /// threshold.
-    pub fn rssi_hyst(mut self, hyst: u32) -> Self {
-        self.rssi_hyst = Some(hyst);
-        self
+    pub fn rssi_hyst(self, hyst: u32) -> Self {
+        self.update_cqm(|cqm| {
+            replace_nested_attr(
+                cqm,
+                Nl80211CqmAttr::RssiHyst(hyst),
+                cqm_attr_rank,
+            )
+        })
     }
+}
 
-    /// Build the attribute list for a `NL80211_CMD_SET_CQM` request.
-    pub fn build(self) -> Vec<Nl80211Attr> {
-        let mut cqm = Vec::new();
-        if let Some(thold) = self.rssi_thold {
-            cqm.push(Nl80211CqmAttr::RssiThold(thold));
-        }
-        if let Some(hyst) = self.rssi_hyst {
-            cqm.push(Nl80211CqmAttr::RssiHyst(hyst));
-        }
-        vec![Nl80211Attr::IfIndex(self.if_index), Nl80211Attr::Cqm(cqm)]
+fn cqm_attr_rank(attr: &Nl80211CqmAttr) -> u8 {
+    match attr {
+        Nl80211CqmAttr::RssiThold(_) => 0,
+        Nl80211CqmAttr::RssiHyst(_) => 1,
+        Nl80211CqmAttr::RssiThresholdEvent(_) => 2,
+        Nl80211CqmAttr::RssiLevel(_) => 3,
+        _ => 4,
     }
 }
 

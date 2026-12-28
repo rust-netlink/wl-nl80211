@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
+use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST, Nla};
 
 use crate::{
-    Ieee80211CipherSuite, Nl80211Attr, Nl80211Command, Nl80211Error,
-    Nl80211Handle, Nl80211KeyAttr, Nl80211KeyDefaultType, Nl80211KeyType,
-    Nl80211Message, nl80211_execute_ack,
+    Ieee80211CipherSuite, Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command,
+    Nl80211Error, Nl80211Handle, Nl80211KeyAttr, Nl80211KeyDefaultType,
+    Nl80211KeyType, Nl80211Message,
+    builder::{remove_nested_attr, replace_nested_attr},
+    nl80211_execute_ack,
 };
 
 /// Helper to build the attribute list for a `NL80211_CMD_NEW_KEY` request
@@ -19,22 +21,16 @@ pub struct Nl80211Key;
 
 impl Nl80211Key {
     /// Start building a `NL80211_CMD_NEW_KEY` request for `if_index`.
-    #[allow(clippy::new_ret_no_self)]
-    pub fn new(if_index: u32) -> Nl80211KeyRequestBuilder {
-        Nl80211KeyRequestBuilder {
-            if_index,
-            mac: None,
-            key_data: Vec::new(),
-            key_index: 0,
-            cipher: Ieee80211CipherSuite::Ccmp128,
-            seq: None,
-            key_type: None,
-            default: false,
-            default_mgmt: false,
-            default_beacon: false,
-            default_types: Vec::new(),
-            key_mode: None,
-        }
+    pub fn new(if_index: u32) -> Nl80211AttrsBuilder<Self> {
+        Nl80211AttrsBuilder::<Self>::new()
+            .if_index(if_index)
+            .replace(Nl80211Attr::Key(vec![
+                Nl80211KeyAttr::Data(Vec::new()),
+                Nl80211KeyAttr::Cipher(u32::from(
+                    Ieee80211CipherSuite::Ccmp128,
+                )),
+                Nl80211KeyAttr::Idx(0),
+            ]))
     }
 
     /// Convenience for installing the pairwise (unicast) key: CCMP-128 at
@@ -43,7 +39,7 @@ impl Nl80211Key {
         if_index: u32,
         peer_mac: [u8; 6],
         key_data: Vec<u8>,
-    ) -> Nl80211KeyRequestBuilder {
+    ) -> Nl80211AttrsBuilder<Self> {
         Self::new(if_index)
             .mac(peer_mac)
             .key_data(key_data)
@@ -57,7 +53,7 @@ impl Nl80211Key {
         if_index: u32,
         key_data: Vec<u8>,
         key_index: u8,
-    ) -> Nl80211KeyRequestBuilder {
+    ) -> Nl80211AttrsBuilder<Self> {
         Self::new(if_index)
             .key_data(key_data)
             .key_index(key_index)
@@ -75,7 +71,7 @@ impl Nl80211Key {
         key_data: Vec<u8>,
         key_index: u8,
         seq: Vec<u8>,
-    ) -> Nl80211KeyRequestBuilder {
+    ) -> Nl80211AttrsBuilder<Self> {
         Self::new(if_index)
             .key_data(key_data)
             .key_index(key_index)
@@ -94,7 +90,7 @@ impl Nl80211Key {
         key_data: Vec<u8>,
         key_index: u8,
         seq: Vec<u8>,
-    ) -> Nl80211KeyRequestBuilder {
+    ) -> Nl80211AttrsBuilder<Self> {
         Self::new(if_index)
             .key_data(key_data)
             .key_index(key_index)
@@ -104,131 +100,164 @@ impl Nl80211Key {
     }
 }
 
-/// Builder for the attributes of a `NL80211_CMD_NEW_KEY` request.
-#[derive(Debug)]
-pub struct Nl80211KeyRequestBuilder {
-    if_index: u32,
-    mac: Option<[u8; 6]>,
-    key_data: Vec<u8>,
-    key_index: u8,
-    cipher: Ieee80211CipherSuite,
-    seq: Option<Vec<u8>>,
-    key_type: Option<Nl80211KeyType>,
-    default: bool,
-    default_mgmt: bool,
-    default_beacon: bool,
-    default_types: Vec<Nl80211KeyDefaultType>,
-    key_mode: Option<u8>,
-}
+impl Nl80211AttrsBuilder<Nl80211Key> {
+    fn update_key(self, update: impl FnOnce(&mut Vec<Nl80211KeyAttr>)) -> Self {
+        let kind = Nl80211Attr::Key(Vec::new()).kind_bare();
+        self.update_attr(kind, |attrs| {
+            if !matches!(attrs.first(), Some(Nl80211Attr::Key(_))) {
+                attrs.clear();
+                attrs.push(Nl80211Attr::Key(Vec::new()));
+            }
+            if let Some(Nl80211Attr::Key(key_attrs)) = attrs.first_mut() {
+                update(key_attrs);
+            }
+        })
+    }
 
-impl Nl80211KeyRequestBuilder {
     /// The peer the pairwise key belongs to; omit for group keys.
-    pub fn mac(mut self, mac: [u8; 6]) -> Self {
-        self.mac = Some(mac);
-        self
+    pub fn mac(self, mac: [u8; 6]) -> Self {
+        self.replace(Nl80211Attr::Mac(mac))
     }
 
     /// Key material (e.g. the 16-byte CCMP temporal key).
-    pub fn key_data(mut self, data: Vec<u8>) -> Self {
-        self.key_data = data;
-        self
+    pub fn key_data(self, data: Vec<u8>) -> Self {
+        self.update_key(|key| {
+            replace_nested_attr(key, Nl80211KeyAttr::Data(data), key_attr_rank)
+        })
     }
 
     /// Key index: 0 for the pairwise key, 1-3 for group keys.
-    pub fn key_index(mut self, idx: u8) -> Self {
-        self.key_index = idx;
-        self
+    pub fn key_index(self, idx: u8) -> Self {
+        self.update_key(|key| {
+            replace_nested_attr(key, Nl80211KeyAttr::Idx(idx), key_attr_rank)
+        })
     }
 
     /// Cipher suite, e.g. [`Ieee80211CipherSuite::Ccmp128`].
-    pub fn cipher(mut self, cipher: Ieee80211CipherSuite) -> Self {
-        self.cipher = cipher;
-        self
+    pub fn cipher(self, cipher: Ieee80211CipherSuite) -> Self {
+        self.update_key(|key| {
+            replace_nested_attr(
+                key,
+                Nl80211KeyAttr::Cipher(u32::from(cipher)),
+                key_attr_rank,
+            )
+        })
     }
 
     /// Receive sequence counter (RSC) / packet number.
-    pub fn seq(mut self, seq: Vec<u8>) -> Self {
-        self.seq = Some(seq);
-        self
+    pub fn seq(self, seq: Vec<u8>) -> Self {
+        self.update_key(|key| {
+            replace_nested_attr(key, Nl80211KeyAttr::Seq(seq), key_attr_rank)
+        })
     }
 
     /// Key type (pairwise / group / PMK).
-    pub fn key_type(mut self, key_type: Nl80211KeyType) -> Self {
-        self.key_type = Some(key_type);
-        self
+    pub fn key_type(self, key_type: Nl80211KeyType) -> Self {
+        self.update_key(|key| {
+            replace_nested_attr(
+                key,
+                Nl80211KeyAttr::Type(key_type),
+                key_attr_rank,
+            )
+        })
     }
 
     /// Mark the key as the default key for its traffic type
     /// (`NL80211_KEY_DEFAULT`).
-    pub fn default(mut self, enable: bool) -> Self {
-        self.default = enable;
-        self
+    pub fn default(self, enable: bool) -> Self {
+        self.update_key(|key| {
+            if enable {
+                replace_nested_attr(
+                    key,
+                    Nl80211KeyAttr::Default,
+                    key_attr_rank,
+                );
+            } else {
+                remove_nested_attr(key, Nl80211KeyAttr::Default.kind_bare());
+            }
+        })
     }
 
     /// Mark the key as the default management-frame (BIP) key
     /// (`NL80211_KEY_DEFAULT_MGMT`), used when installing the IGTK.
-    pub fn default_mgmt(mut self, enable: bool) -> Self {
-        self.default_mgmt = enable;
-        self
+    pub fn default_mgmt(self, enable: bool) -> Self {
+        self.update_key(|key| {
+            if enable {
+                replace_nested_attr(
+                    key,
+                    Nl80211KeyAttr::DefaultMgmt,
+                    key_attr_rank,
+                );
+            } else {
+                remove_nested_attr(
+                    key,
+                    Nl80211KeyAttr::DefaultMgmt.kind_bare(),
+                );
+            }
+        })
     }
 
     /// Mark the key as the default Beacon frame key
     /// (`NL80211_KEY_DEFAULT_BEACON`), used by an AP installing the BIGTK.
-    pub fn default_beacon(mut self, enable: bool) -> Self {
-        self.default_beacon = enable;
-        self
+    pub fn default_beacon(self, enable: bool) -> Self {
+        self.update_key(|key| {
+            if enable {
+                replace_nested_attr(
+                    key,
+                    Nl80211KeyAttr::DefaultBeacon,
+                    key_attr_rank,
+                );
+            } else {
+                remove_nested_attr(
+                    key,
+                    Nl80211KeyAttr::DefaultBeacon.kind_bare(),
+                );
+            }
+        })
     }
 
     /// Traffic types this key is the default for.
     pub fn default_types(
-        mut self,
+        self,
         default_types: Vec<Nl80211KeyDefaultType>,
     ) -> Self {
-        self.default_types = default_types;
-        self
+        self.update_key(|key| {
+            if default_types.is_empty() {
+                remove_nested_attr(
+                    key,
+                    Nl80211KeyAttr::DefaultTypes(Vec::new()).kind_bare(),
+                );
+            } else {
+                replace_nested_attr(
+                    key,
+                    Nl80211KeyAttr::DefaultTypes(default_types),
+                    key_attr_rank,
+                );
+            }
+        })
     }
 
     /// Key mode (`NL80211_KEY_MODE`), see kernel `enum nl80211_key_mode`.
-    pub fn key_mode(mut self, mode: u8) -> Self {
-        self.key_mode = Some(mode);
-        self
+    pub fn key_mode(self, mode: u8) -> Self {
+        self.update_key(|key| {
+            replace_nested_attr(key, Nl80211KeyAttr::Mode(mode), key_attr_rank)
+        })
     }
+}
 
-    /// Build the attribute list for a `NL80211_CMD_NEW_KEY` request.
-    pub fn build(self) -> Vec<Nl80211Attr> {
-        let cipher = u32::from(self.cipher);
-        let mut key = vec![
-            Nl80211KeyAttr::Data(self.key_data),
-            Nl80211KeyAttr::Cipher(cipher),
-        ];
-        if let Some(seq) = self.seq {
-            key.push(Nl80211KeyAttr::Seq(seq));
-        }
-        key.push(Nl80211KeyAttr::Idx(self.key_index));
-        if let Some(key_type) = self.key_type {
-            key.push(Nl80211KeyAttr::Type(key_type));
-        }
-        if self.default {
-            key.push(Nl80211KeyAttr::Default);
-        }
-        if self.default_mgmt {
-            key.push(Nl80211KeyAttr::DefaultMgmt);
-        }
-        if self.default_beacon {
-            key.push(Nl80211KeyAttr::DefaultBeacon);
-        }
-        if !self.default_types.is_empty() {
-            key.push(Nl80211KeyAttr::DefaultTypes(self.default_types));
-        }
-        if let Some(mode) = self.key_mode {
-            key.push(Nl80211KeyAttr::Mode(mode));
-        }
-        let mut attributes = vec![Nl80211Attr::IfIndex(self.if_index)];
-        if let Some(mac) = self.mac {
-            attributes.push(Nl80211Attr::Mac(mac));
-        }
-        attributes.push(Nl80211Attr::Key(key));
-        attributes
+fn key_attr_rank(attr: &Nl80211KeyAttr) -> u8 {
+    match attr {
+        Nl80211KeyAttr::Data(_) => 0,
+        Nl80211KeyAttr::Cipher(_) => 1,
+        Nl80211KeyAttr::Seq(_) => 2,
+        Nl80211KeyAttr::Idx(_) => 3,
+        Nl80211KeyAttr::Type(_) => 4,
+        Nl80211KeyAttr::Default => 5,
+        Nl80211KeyAttr::DefaultMgmt => 6,
+        Nl80211KeyAttr::DefaultBeacon => 7,
+        Nl80211KeyAttr::DefaultTypes(_) => 8,
+        Nl80211KeyAttr::Mode(_) => 9,
+        _ => 10,
     }
 }
 

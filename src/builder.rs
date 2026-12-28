@@ -69,6 +69,17 @@ impl<T> Nl80211AttrsBuilder<T> {
         ret
     }
 
+    /// Mutate the attributes stored for the bare kind `kind`, creating an
+    /// empty list when none exists yet.
+    pub(crate) fn update_attr(
+        mut self,
+        kind: u16,
+        update: impl FnOnce(&mut Vec<Nl80211Attr>),
+    ) -> Self {
+        update(self.attribute_map.entry(kind).or_default());
+        self
+    }
+
     /// Set the interface index (`NL80211_ATTR_IFINDEX`).
     pub fn if_index(self, if_index: u32) -> Self {
         self.replace(Nl80211Attr::IfIndex(if_index))
@@ -78,6 +89,28 @@ impl<T> Nl80211AttrsBuilder<T> {
     pub fn ssid(self, ssid: impl Into<Nl80211Ssid>) -> Self {
         self.replace(Nl80211Attr::Ssid(ssid.into()))
     }
+}
+
+/// Replace a nested attribute with the same bare kind, inserting it in
+/// canonical order according to `rank`.
+pub(crate) fn replace_nested_attr<A: Nla>(
+    nested: &mut Vec<A>,
+    attr: A,
+    rank: impl Fn(&A) -> u8,
+) {
+    let kind = attr.kind_bare();
+    nested.retain(|existing| existing.kind_bare() != kind);
+    let new_rank = rank(&attr);
+    let index = nested
+        .iter()
+        .position(|existing| rank(existing) > new_rank)
+        .unwrap_or(nested.len());
+    nested.insert(index, attr);
+}
+
+/// Remove all nested attributes matching the bare kind `kind`.
+pub(crate) fn remove_nested_attr<A: Nla>(nested: &mut Vec<A>, kind: u16) {
+    nested.retain(|existing| existing.kind_bare() != kind);
 }
 
 #[cfg(test)]
