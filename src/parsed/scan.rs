@@ -46,6 +46,15 @@ pub struct Nl80211ScanParsed {
 
 impl Nl80211ScanParsed {
     /// Build a single message for `cmd` (`TriggerScan` or `StartSchedScan`).
+    ///
+    /// Both commands require `if_index` and accept `ssids`, `frequencies`,
+    /// `socket_owner` and `ie`.
+    ///
+    /// - `TriggerScan` accepts `scan_flags` and `measurement_duration`. It
+    ///   ignores all `sched_scan_*` fields without validating them.
+    /// - `StartSchedScan` ignores `scan_flags` and `measurement_duration`. It
+    ///   requires either a nonzero `sched_scan_interval` or a nonempty
+    ///   `sched_scan_plans` list, but not both.
     pub fn build(
         &self,
         cmd: Nl80211Command,
@@ -53,8 +62,9 @@ impl Nl80211ScanParsed {
         self.build_with_limits(cmd, None)
     }
 
-    /// Build a single message for `cmd`, validating the scan limits of
-    /// `wiphy` (SSID count, IE length, match sets and scan plans).
+    /// Like [`Self::build`], but also check the device limits for the
+    /// selected command (SSID count, IE length and, for scheduled scans,
+    /// match sets and scan plans).
     pub fn build_with_wiphy(
         &self,
         cmd: Nl80211Command,
@@ -63,7 +73,7 @@ impl Nl80211ScanParsed {
         self.build_with_limits(cmd, Some(wiphy))
     }
 
-    /// Build the netlink message(s) for `cmd`.
+    /// Build the netlink message(s) using the same rules as [`Self::build`].
     pub fn build_messages(
         &self,
         cmd: Nl80211Command,

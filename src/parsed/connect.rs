@@ -12,9 +12,8 @@ use crate::{
 /// User-facing configuration for `NL80211_CMD_CONNECT`,
 /// `NL80211_CMD_AUTHENTICATE` and `NL80211_CMD_ASSOCIATE`.
 ///
-/// The fields mirror the attributes of the three commands. Parsing an
-/// attribute list read back from the kernel and building it again produces
-/// an equivalent request.
+/// The three commands share this configuration but use different subsets
+/// of its fields. See [`Self::build`] for the command-specific rules.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct Nl80211ConnectParsed {
@@ -74,6 +73,19 @@ pub struct Nl80211ConnectParsed {
 
 impl Nl80211ConnectParsed {
     /// Build a single netlink message for `cmd`.
+    ///
+    /// All three commands require `if_index` and `ssid`. `Connect` requires
+    /// a non-empty SSID. `Authenticate` and `Associate` additionally require
+    /// `mac` and `frequency`.
+    ///
+    /// - `Authenticate` requires `auth_type`, which determines whether
+    ///   `auth_data` is required or forbidden. It rejects `prev_bssid` and
+    ///   ignores WPA/RSN, privacy, management frame protection, control port,
+    ///   `socket_owner` and `external_auth_support` settings without validating
+    ///   them.
+    /// - `Connect` and `Associate` reject `auth_data` and validate the security
+    ///   and control port settings. `Associate` ignores `auth_type` and
+    ///   `external_auth_support`.
     pub fn build(
         &self,
         cmd: Nl80211Command,
@@ -82,7 +94,7 @@ impl Nl80211ConnectParsed {
         Ok(messages.remove(0))
     }
 
-    /// Build the netlink message(s) for `cmd`.
+    /// Build the netlink message(s) using the same rules as [`Self::build`].
     ///
     /// `CONNECT`, `AUTHENTICATE` and `ASSOCIATE` each take a single message;
     /// this method also validates that every attribute fits into the 64 KiB

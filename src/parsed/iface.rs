@@ -42,6 +42,20 @@ pub struct Nl80211IfaceParsed {
 
 impl Nl80211IfaceParsed {
     /// Build a single netlink message for `cmd`.
+    ///
+    /// `if_name` is validated whenever present, even for commands that
+    /// do not send it.
+    ///
+    /// - `GetInterface` and `SetInterface` target `if_index` or, if absent,
+    ///   `wdev`. `SetInterface` sends only the target, `iftype` and
+    ///   `use_4addr`. It ignores `mac`, `wiphy` and transmit power settings.
+    /// - `NewInterface` requires `wiphy`, `if_name` and `iftype`. It also
+    ///   accepts `mac` and `use_4addr`.
+    /// - `SetWiphy` applies transmit power settings, targeting `if_index`,
+    ///   `wdev` or `wiphy` in that order of preference.
+    ///
+    /// Use [`crate::Nl80211InterfaceHandle::set_parsed`] to apply interface
+    /// and transmit power settings together.
     pub fn build(
         &self,
         cmd: Nl80211Command,
@@ -50,7 +64,7 @@ impl Nl80211IfaceParsed {
         Ok(messages.remove(0))
     }
 
-    /// Build the netlink message(s) for `cmd`.
+    /// Build the netlink message(s) using the same rules as [`Self::build`].
     pub fn build_messages(
         &self,
         cmd: Nl80211Command,
