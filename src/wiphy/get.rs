@@ -51,6 +51,12 @@ impl Nl80211WiphyGetRequest {
         self
     }
 
+    /// Execute the wiphy dump request.
+    ///
+    /// If the kernel reports an interrupted or inconsistent dump
+    /// (`NLM_F_DUMP_INTR`) or messages are lost (`NLMSG_OVERRUN`), the stream
+    /// yields [`Nl80211Error::IncompleteDump`]. Discard any entries already
+    /// yielded and retry the dump.
     pub async fn execute(
         self,
     ) -> impl TryStream<Ok = GenlMessage<Nl80211Message>, Error = Nl80211Error>
@@ -73,6 +79,9 @@ impl Nl80211WiphyGetRequest {
 
     /// Execute the request and coalesce split wiphy dump chunks into one
     /// [`Nl80211WiphyParsed`] per wiphy.
+    ///
+    /// Returns [`Nl80211Error::IncompleteDump`] if the dump is interrupted or
+    /// messages are lost; discard any partial results and retry the dump.
     pub async fn execute_parsed(
         self,
     ) -> Result<Vec<Nl80211WiphyParsed>, Nl80211Error> {

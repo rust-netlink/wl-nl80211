@@ -116,7 +116,11 @@ pub fn new_connection_with_socket<S>() -> Result<
 where
     S: AsyncSocket,
 {
-    let (conn, handle, messages) = genetlink::new_connection_with_socket()?;
+    let (mut conn, handle, messages) = genetlink::new_connection_with_socket()?;
+    // The kernel reports an interrupted or failed dump in NLMSG_DONE;
+    // forward successful Done messages too so dump streams can inspect the
+    // header flags before ending.
+    conn.set_forward_done(true);
     Ok((conn, Nl80211Handle::new(handle), messages))
 }
 
@@ -138,10 +142,13 @@ where
 {
     let genl_groups: Vec<GenlMulticastGroup> =
         groups.iter().copied().map(Into::into).collect();
-    let (conn, handle, messages) =
+    let (mut conn, handle, messages) =
         genetlink::new_connection_with_socket_and_multicast_groups::<S>(
             &genl_groups,
         )
         .await?;
+    // See `new_connection_with_socket`: dump termination messages must be
+    // forwarded to inspect `NLM_F_DUMP_INTR`.
+    conn.set_forward_done(true);
     Ok((conn, Nl80211Handle::new(handle), messages))
 }

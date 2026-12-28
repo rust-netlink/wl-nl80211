@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: MIT
 
+//! High-level API for the Linux kernel nl80211 generic-netlink family.
+//!
+//! # Dump consistency
+//!
+//! Dump request streams check every reply header for `NLM_F_DUMP_INTR` and
+//! report `NLMSG_OVERRUN` replies as [`Nl80211Error::IncompleteDump`]. Because
+//! the kernel may set `NLM_F_DUMP_INTR` only on the final `NLMSG_DONE`
+//! message, entries can be yielded before the error. Discard entries from a
+//! stream that yields [`Nl80211Error::IncompleteDump`] and retry the dump.
+
 #[macro_use]
 mod macros;
 
