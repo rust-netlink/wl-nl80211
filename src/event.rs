@@ -171,7 +171,10 @@ pub struct Nl80211EventCqmRssi {
 ///
 /// fn scan_finished(event: &Nl80211Event, if_index: u32) -> bool {
 ///     event.context.if_index == Some(if_index)
-///         && matches!(event.kind, Nl80211EventKind::NewScanResults)
+///         && matches!(
+///             event.kind,
+///             Nl80211EventKind::NewScanResults | Nl80211EventKind::ScanAborted
+///         )
 /// }
 /// ```
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -222,6 +225,8 @@ pub enum Nl80211EventKind {
     ScanStart,
     /// `NL80211_CMD_NEW_SCAN_RESULTS` event.
     NewScanResults,
+    /// `NL80211_CMD_SCAN_ABORTED` event. Partial results may be available.
+    ScanAborted,
     /// `NL80211_CMD_EXTERNAL_AUTH` event.
     ExternalAuth(Nl80211EventExternalAuth),
     /// `NL80211_CMD_SET_WOWLAN` wake notification.
@@ -321,6 +326,7 @@ impl Nl80211EventKind {
             Nl80211Command::PortAuthorized => Self::PortAuthorized,
             Nl80211Command::TriggerScan => Self::ScanStart,
             Nl80211Command::NewScanResults => Self::NewScanResults,
+            Nl80211Command::ScanAborted => Self::ScanAborted,
             Nl80211Command::Authenticate => {
                 Self::Authenticated(parse_authenticate(&msg))
             }
