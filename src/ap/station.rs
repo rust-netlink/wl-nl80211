@@ -74,10 +74,11 @@ macro_rules! station_params_builder {
             }
 
             /// Station capabilities (`NL80211_ATTR_STA_CAPABILITY`).
-            pub fn capability(self, capability: u16) -> Self {
-                self.replace(Nl80211Attr::StaCapability(
-                    Ieee80211CapabilityInfo::from_bits_retain(capability),
-                ))
+            pub fn capability(
+                self,
+                capability: Ieee80211CapabilityInfo,
+            ) -> Self {
+                self.replace(Nl80211Attr::StaCapability(capability))
             }
 
             /// Station flags mask/set (`NL80211_ATTR_STA_FLAGS2`).
