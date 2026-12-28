@@ -125,7 +125,7 @@ pub use self::wowlan_request::{
 };
 
 /// Length of an IEEE 802 MAC address in octets.
-pub const ETH_ALEN: usize = 6;
+pub(crate) const ETH_ALEN: usize = 6;
 
 pub use netlink_packet_nl80211::{
     Ieee80211ActionFrame, Ieee80211ActionFrameBtmRequest,
