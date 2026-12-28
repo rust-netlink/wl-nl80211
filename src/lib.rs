@@ -76,11 +76,11 @@ pub use self::connection::new_multicast_connection_with_socket;
 pub use self::cqm::{Nl80211Cqm, Nl80211CqmRequest, Nl80211CqmRequestBuilder};
 pub use self::error::{ErrorKind, Nl80211Error};
 pub use self::event::{
-    Nl80211Event, Nl80211EventAssociated, Nl80211EventAuthenticated,
-    Nl80211EventConnectResult, Nl80211EventContext, Nl80211EventCqmRssi,
-    Nl80211EventDisconnect, Nl80211EventExternalAuth, Nl80211EventKind,
-    Nl80211EventLinksRemoved, Nl80211EventRadarDetect, Nl80211EventRegChange,
-    Nl80211EventRekeyOffload, Nl80211EventSchedScan,
+    Nl80211Event, Nl80211EventAssocMloReconf, Nl80211EventAssociated,
+    Nl80211EventAuthenticated, Nl80211EventConnectResult, Nl80211EventContext,
+    Nl80211EventCqmRssi, Nl80211EventDisconnect, Nl80211EventExternalAuth,
+    Nl80211EventKind, Nl80211EventLinksRemoved, Nl80211EventRadarDetect,
+    Nl80211EventRegChange, Nl80211EventRekeyOffload, Nl80211EventSchedScan,
     Nl80211EventStationDeleted, Nl80211EventWiphyRegChange,
 };
 pub use self::handle::Nl80211Handle;
