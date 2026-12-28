@@ -74,7 +74,7 @@ fn test_new_station_builder() {
     let he_cap = Ieee80211ElementHeCap::parse(&[0x22; 21]).unwrap();
     let attrs = Nl80211StationAdd::new(571, mac)
         .supported_rates(vec![0x02, 0x04, 0x0b, 0x16])
-        .capability(0)
+        .capability(Ieee80211CapabilityInfo::empty())
         .aid(1)
         .listen_interval(0)
         .flags2(update.clone())
@@ -88,7 +88,7 @@ fn test_new_station_builder() {
         0x02, 0x04, 0x0b, 0x16
     ])));
     assert!(attrs.contains(&Nl80211Attr::StaCapability(
-        Ieee80211CapabilityInfo::from_bits_retain(0)
+        Ieee80211CapabilityInfo::empty()
     )));
     assert!(attrs.contains(&Nl80211Attr::StaAid(1)));
     assert!(attrs.contains(&Nl80211Attr::StaListenInterval(0)));
@@ -112,7 +112,7 @@ fn test_set_station_builder() {
     };
     let attrs = Nl80211StationSet::new(571, mac)
         .supported_rates(rates.clone())
-        .capability(0x0420)
+        .capability(Ieee80211CapabilityInfo::from_bits_retain(0x0420))
         .aid(1)
         .listen_interval(5)
         .flags2(update.clone())
