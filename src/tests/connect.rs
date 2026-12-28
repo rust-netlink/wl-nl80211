@@ -127,6 +127,25 @@ fn test_connect_builder_fullmac_owe() {
     );
 }
 
+#[test]
+fn test_connect_builder_prev_bssid_and_control_port_no_encrypt() {
+    let prev_bssid = [0x02, 0x00, 0x00, 0x00, 0x01, 0x00];
+    let attrs = Nl80211Connect::new(7)
+        .mac([0x02, 0x00, 0x00, 0x00, 0x02, 0x00])
+        .prev_bssid(prev_bssid)
+        .control_port_ethertype(EthernetProtocol::Pae)
+        .control_port_no_encrypt(true)
+        .build();
+
+    assert!(attrs.contains(&Nl80211Attr::PrevBssid(prev_bssid)));
+    assert!(attrs.contains(&Nl80211Attr::ControlPortNoEncrypt));
+
+    let attrs = Nl80211Connect::new(7)
+        .control_port_no_encrypt(false)
+        .build();
+    assert!(!attrs.contains(&Nl80211Attr::ControlPortNoEncrypt));
+}
+
 // Captured FullMAC `NL80211_CMD_CONNECT` request with environment-specific
 // values normalized. Parsing it into `Nl80211ConnectParsed` and building it
 // again keeps the modeled attributes and drops the unmodeled hints.

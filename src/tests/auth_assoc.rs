@@ -110,6 +110,29 @@ fn test_associate_wpa2_builder() {
 }
 
 #[test]
+fn test_associate_control_port_builder() {
+    let attrs = Nl80211Associate::new(464)
+        .mac(AP_BSSID)
+        .frequency(FREQ_MHZ)
+        .ssid(TEST_SSID)
+        .control_port(true)
+        .control_port_ethertype(EthernetProtocol::Pae)
+        .control_port_no_encrypt(true)
+        .build();
+
+    assert!(attrs.contains(&Nl80211Attr::ControlPort));
+    assert!(attrs.contains(&Nl80211Attr::ControlPortNoEncrypt));
+
+    let attrs = Nl80211Associate::new(464)
+        .control_port(false)
+        .control_port_no_encrypt(false)
+        .build();
+
+    assert!(!attrs.contains(&Nl80211Attr::ControlPort));
+    assert!(!attrs.contains(&Nl80211Attr::ControlPortNoEncrypt));
+}
+
+#[test]
 fn test_associate_sae_builder() {
     let ie = vec![0x30, 0x00];
     let attrs = Nl80211Associate::new(467)
