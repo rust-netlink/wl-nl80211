@@ -26,10 +26,10 @@ use crate::{
     Ieee80211ReasonCode, Ieee80211StatusCode, Nl80211Command, Nl80211CqmAttr,
     Nl80211Error, Nl80211Event, Nl80211EventContext, Nl80211EventDisconnect,
     Nl80211EventKind, Nl80211EventRadarDetect, Nl80211EventRegChange,
-    Nl80211EventRekeyOffload, Nl80211EventStationDeleted,
-    Nl80211EventWiphyRegChange, Nl80211ExternalAuthAction, Nl80211Message,
-    Nl80211RadarEvent, Nl80211RekeyData, Nl80211Ssid, Nl80211TimeoutReason,
-    Nl80211WowlanTrigger,
+    Nl80211EventRekeyOffload, Nl80211EventSchedScan,
+    Nl80211EventStationDeleted, Nl80211EventWiphyRegChange,
+    Nl80211ExternalAuthAction, Nl80211Message, Nl80211RadarEvent,
+    Nl80211RekeyData, Nl80211Ssid, Nl80211TimeoutReason, Nl80211WowlanTrigger,
 };
 
 // Ieee80211StatusCode: known IEEE 802.11 status codes map to named variants,
@@ -895,6 +895,57 @@ fn test_scan_aborted_without_netdev() {
     assert_eq!(None, event.context.if_index);
     assert_eq!(Some(3), event.context.wiphy);
     assert_eq!(Some(0x03_0000_0001), event.context.wdev);
+}
+
+#[test]
+fn test_scheduled_scan_events() {
+    let cookie = 0x01_0000_0002;
+    let scan = Nl80211EventSchedScan {
+        cookie: Some(cookie),
+    };
+    for (cmd, kind) in [
+        (
+            Nl80211Command::StartSchedScan,
+            Nl80211EventKind::SchedScanStart(scan.clone()),
+        ),
+        (
+            Nl80211Command::SchedScanResults,
+            Nl80211EventKind::SchedScanResults(scan.clone()),
+        ),
+        (
+            Nl80211Command::SchedScanStopped,
+            Nl80211EventKind::SchedScanStopped(scan),
+        ),
+    ] {
+        let msg = Nl80211Message::new(
+            cmd,
+            vec![
+                Nl80211Attr::Wiphy(3),
+                Nl80211Attr::IfIndex(7),
+                Nl80211Attr::Cookie(cookie),
+            ],
+        );
+        let event = Nl80211Event::parse(wrap_event(msg)).expect("parse event");
+        assert_eq!(kind, event.kind);
+        assert_eq!(Some(7), event.context.if_index);
+        assert_eq!(Some(3), event.context.wiphy);
+    }
+}
+
+#[test]
+fn test_sched_scan_stopped_distinguishes_missing_and_zero_cookie() {
+    for cookie in [None, Some(0)] {
+        let mut attrs = vec![Nl80211Attr::IfIndex(7)];
+        attrs.extend(cookie.map(Nl80211Attr::Cookie));
+        let msg = Nl80211Message::new(Nl80211Command::SchedScanStopped, attrs);
+        let event = Nl80211Event::parse(wrap_event(msg)).expect("parse event");
+        assert_eq!(
+            Nl80211EventKind::SchedScanStopped(Nl80211EventSchedScan {
+                cookie
+            }),
+            event.kind
+        );
+    }
 }
 
 // An event command the enum does not model (NL80211_CMD_FRAME_TX_STATUS)
