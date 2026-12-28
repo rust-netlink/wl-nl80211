@@ -32,6 +32,13 @@ impl Nl80211AttrsBuilder<Nl80211Connect> {
         self.replace(Nl80211Attr::Mac(mac))
     }
 
+    /// BSSID of the AP the station is currently associated with. Setting
+    /// this turns the request into a reassociation (802.11-2020 §11.3.3),
+    /// e.g. for roaming to a new BSSID within the same ESS.
+    pub fn prev_bssid(self, mac: [u8; 6]) -> Self {
+        self.replace(Nl80211Attr::PrevBssid(mac))
+    }
+
     /// Channel frequency hint in MHz.
     pub fn frequency(self, freq_mhz: u32) -> Self {
         self.replace(Nl80211Attr::WiphyFreq(freq_mhz))
@@ -102,6 +109,16 @@ impl Nl80211AttrsBuilder<Nl80211Connect> {
     /// [`EthernetProtocol::Pae`], `ETH_P_PAE` = 0x888E).
     pub fn control_port_ethertype(self, ethertype: EthernetProtocol) -> Self {
         self.replace(Nl80211Attr::ControlPortEthertype(ethertype))
+    }
+
+    /// Whether control port frames using the custom ethertype must be
+    /// transmitted unencrypted (`NL80211_ATTR_CONTROL_PORT_NO_ENCRYPT`).
+    pub fn control_port_no_encrypt(self, enable: bool) -> Self {
+        if enable {
+            self.replace(Nl80211Attr::ControlPortNoEncrypt)
+        } else {
+            self.remove(Nl80211Attr::ControlPortNoEncrypt.kind_bare())
+        }
     }
 
     /// Request that EAPOL (802.1X) control port frames are sent/received over

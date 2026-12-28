@@ -83,6 +83,16 @@ impl Nl80211AttrsBuilder<Nl80211Associate> {
         self.replace(Nl80211Attr::UseMfp(mfp))
     }
 
+    /// Indicate that userspace controls the IEEE 802.1X port
+    /// (`NL80211_ATTR_CONTROL_PORT`).
+    pub fn control_port(self, enable: bool) -> Self {
+        if enable {
+            self.replace(Nl80211Attr::ControlPort)
+        } else {
+            self.remove(Nl80211Attr::ControlPort.kind_bare())
+        }
+    }
+
     /// Request that EAPOL (802.1X) control port frames are sent/received over
     /// nl80211. When enabled, [`socket_owner`](Self::socket_owner) must also
     /// be set.
@@ -108,6 +118,16 @@ impl Nl80211AttrsBuilder<Nl80211Associate> {
     /// [`EthernetProtocol::Pae`], `ETH_P_PAE` = 0x888E).
     pub fn control_port_ethertype(self, ethertype: EthernetProtocol) -> Self {
         self.replace(Nl80211Attr::ControlPortEthertype(ethertype))
+    }
+
+    /// Whether control port frames using the custom ethertype must be
+    /// transmitted unencrypted (`NL80211_ATTR_CONTROL_PORT_NO_ENCRYPT`).
+    pub fn control_port_no_encrypt(self, enable: bool) -> Self {
+        if enable {
+            self.replace(Nl80211Attr::ControlPortNoEncrypt)
+        } else {
+            self.remove(Nl80211Attr::ControlPortNoEncrypt.kind_bare())
+        }
     }
 }
 
