@@ -24,9 +24,10 @@ use crate::Nl80211Attr;
 use crate::{
     Ieee80211AkmSuite, Ieee80211AuthFrame, Ieee80211EapolFrame, Ieee80211Frame,
     Ieee80211ReasonCode, Ieee80211StatusCode, Nl80211Command, Nl80211CqmAttr,
-    Nl80211Error, Nl80211Event, Nl80211EventContext, Nl80211EventDisconnect,
-    Nl80211EventKind, Nl80211EventLinksRemoved, Nl80211EventRadarDetect,
-    Nl80211EventRegChange, Nl80211EventRekeyOffload, Nl80211EventSchedScan,
+    Nl80211Error, Nl80211Event, Nl80211EventAssocMloReconf,
+    Nl80211EventContext, Nl80211EventDisconnect, Nl80211EventKind,
+    Nl80211EventLinksRemoved, Nl80211EventRadarDetect, Nl80211EventRegChange,
+    Nl80211EventRekeyOffload, Nl80211EventSchedScan,
     Nl80211EventStationDeleted, Nl80211EventWiphyRegChange,
     Nl80211ExternalAuthAction, Nl80211Message, Nl80211MloLink,
     Nl80211RadarEvent, Nl80211RekeyData, Nl80211Ssid, Nl80211TimeoutReason,
@@ -607,6 +608,50 @@ fn test_incomplete_mlo_links_removed_is_unknown() {
     }
 }
 
+#[test]
+fn test_assoc_mlo_reconf_event() {
+    // Frame header, Protected EHT Action category (37) and MLO
+    // reconfiguration response action code (12) from a captured event.
+    let frame = vec![
+        0xd0, 0x40, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x01, 0x00, 0x02, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x00,
+        0x25, 0x0c, 0x02, 0x01, 0x01, 0x00, 0x00, 0x5b,
+    ];
+    let msg = Nl80211Message::new(
+        Nl80211Command::AssocMloReconf,
+        vec![
+            Nl80211Attr::Wiphy(21),
+            Nl80211Attr::IfIndex(41),
+            Nl80211Attr::Frame(frame.clone()),
+        ],
+    );
+    let event = Nl80211Event::parse(wrap_event(msg)).expect("parse event");
+    assert_eq!(Some(41), event.context.if_index);
+    assert_eq!(Some(21), event.context.wiphy);
+    assert_eq!(
+        Nl80211EventKind::AssocMloReconf(Nl80211EventAssocMloReconf {
+            frame: Ieee80211Frame::parse(&frame).expect("parse frame"),
+        }),
+        event.kind
+    );
+}
+
+#[test]
+fn test_assoc_mlo_reconf_without_valid_frame_is_unknown() {
+    for attrs in [
+        vec![Nl80211Attr::IfIndex(41)],
+        vec![
+            Nl80211Attr::IfIndex(41),
+            Nl80211Attr::Frame(vec![0xd0, 0x40]),
+        ],
+    ] {
+        let msg = Nl80211Message::new(Nl80211Command::AssocMloReconf, attrs);
+        let event =
+            Nl80211Event::parse(wrap_event(msg.clone())).expect("parse event");
+        assert_eq!(Nl80211EventKind::Unknown(msg), event.kind);
+    }
+}
+
 // NL80211_CMD_DEAUTHENTICATE (39) event: the AP deauthenticated the STA
 // (`hostapd_cli deauthenticate`, reason 2 = PREV_AUTH_NOT_VALID). The
 // reason rides inside NL80211_ATTR_FRAME (802.11 deauth frame, offset
@@ -812,7 +857,9 @@ fn test_captured_control_port_frame_event() {
             assert_eq!(2, frame.protocol_version);
             let mut emitted = Vec::new();
             frame.emit(&mut emitted).unwrap();
-            assert_eq!(99, emitted.len());
+            // Message 1 has no Key MIC; the 16 trailing padding octets
+            // after its empty Key Data are ignored and not emitted.
+            assert_eq!(83, emitted.len());
             // EAPOL version 2, type 3 (EAPOL-Key).
             assert_eq!(&emitted[0..2], &[0x02, 0x03]);
         }

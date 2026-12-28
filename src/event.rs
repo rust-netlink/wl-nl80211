@@ -166,6 +166,19 @@ pub struct Nl80211EventLinksRemoved {
     pub link_ids: Vec<u8>,
 }
 
+/// `NL80211_CMD_ASSOC_MLO_RECONF` event reporting the result of adding
+/// links to an MLO association.
+///
+/// Removed links are reported separately through
+/// [`Nl80211EventKind::LinksRemoved`].
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub struct Nl80211EventAssocMloReconf {
+    /// The MLO Reconfiguration Response frame
+    /// (`NL80211_ATTR_FRAME`).
+    pub frame: Ieee80211Frame,
+}
+
 /// `NL80211_CMD_NOTIFY_CQM` notification.
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
@@ -269,6 +282,8 @@ pub enum Nl80211EventKind {
     StationDeleted(Nl80211EventStationDeleted),
     /// `NL80211_CMD_LINKS_REMOVED`: links removed from an MLO association.
     LinksRemoved(Nl80211EventLinksRemoved),
+    /// `NL80211_CMD_ASSOC_MLO_RECONF`: links added to an MLO association.
+    AssocMloReconf(Nl80211EventAssocMloReconf),
     /// An unclassified event, preserving all attributes from the message.
     Unknown(Nl80211Message),
 }
@@ -411,6 +426,12 @@ impl Nl80211EventKind {
                 Some(event) => Self::LinksRemoved(event),
                 None => Self::Unknown(msg),
             },
+            Nl80211Command::AssocMloReconf => {
+                match parse_assoc_mlo_reconf(&msg) {
+                    Some(event) => Self::AssocMloReconf(event),
+                    None => Self::Unknown(msg),
+                }
+            }
             _ => Self::Unknown(msg),
         })
     }
@@ -477,6 +498,14 @@ fn parse_links_removed(
         link_ids.push(id);
     }
     Some(Nl80211EventLinksRemoved { link_ids })
+}
+
+fn parse_assoc_mlo_reconf(
+    msg: &Nl80211Message,
+) -> Option<Nl80211EventAssocMloReconf> {
+    let frame = attr_frame(msg)?;
+    let frame = Ieee80211Frame::parse(&frame).ok()?;
+    Some(Nl80211EventAssocMloReconf { frame })
 }
 
 fn attr_reg_alpha2(msg: &Nl80211Message) -> Option<[u8; 2]> {
