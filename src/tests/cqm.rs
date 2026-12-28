@@ -6,7 +6,8 @@ use netlink_packet_generic::GenlMessage;
 
 use crate::{
     Nl80211Attr, Nl80211Command, Nl80211Cqm, Nl80211CqmAttr,
-    Nl80211CqmRssiThresholdEvent, Nl80211Event, Nl80211Message,
+    Nl80211CqmRssiThresholdEvent, Nl80211Event, Nl80211EventKind,
+    Nl80211Message,
 };
 
 // The SET_CQM request builder must attach the CQM attribute to the
@@ -70,10 +71,11 @@ fn test_captured_notify_cqm_event() {
         0x14, 0x00, 0x5e, 0x00, 0x08, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x08, 0x00, 0x09, 0x00, 0xe2, 0xff, 0xff, 0xff,
     ];
-    match parse_event(&raw).expect("parse event") {
-        Nl80211Event::CqmRssi(ev) => {
-            assert_eq!(315, ev.wiphy);
-            assert_eq!(574, ev.if_index);
+    let event = parse_event(&raw).expect("parse event");
+    assert_eq!(Some(315), event.context.wiphy);
+    assert_eq!(Some(574), event.context.if_index);
+    match event.kind {
+        Nl80211EventKind::CqmRssi(ev) => {
             assert_eq!(None, ev.mac);
             assert_eq!(
                 vec![

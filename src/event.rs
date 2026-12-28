@@ -118,8 +118,6 @@ pub struct Nl80211EventDisconnect {
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
 pub struct Nl80211EventRadarDetect {
-    /// Wiphy the event applies to, when the kernel reports it.
-    pub wiphy: Option<u32>,
     /// Frequency in MHz.
     pub freq: u32,
     /// Radar event type.
@@ -134,12 +132,11 @@ pub struct Nl80211EventRegChange {
     pub alpha2: Option<[u8; 2]>,
 }
 
-/// `NL80211_CMD_WIPHY_REG_CHANGE` notification.
+/// `NL80211_CMD_WIPHY_REG_CHANGE` notification. The affected wiphy is
+/// always present in [`Nl80211EventContext::wiphy`].
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
 pub struct Nl80211EventWiphyRegChange {
-    /// Wiphy whose regulatory domain changed.
-    pub wiphy: u32,
     /// New regulatory country code, when present.
     pub alpha2: Option<[u8; 2]>,
 }
@@ -148,23 +145,14 @@ pub struct Nl80211EventWiphyRegChange {
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
 pub struct Nl80211EventStationDeleted {
-    /// Interface index, when the kernel reports it.
-    pub if_index: Option<u32>,
     /// Deleted station MAC address.
     pub mac: [u8; ETH_ALEN],
 }
 
-/// A `NL80211_CMD_NOTIFY_CQM` event reported by the kernel: the
-/// `NL80211_ATTR_WIPHY` / `NL80211_ATTR_IFINDEX` of the reporting
-/// interface, the peer MAC (`NL80211_ATTR_MAC`, when the kernel included
-/// it) and the full list of `NL80211_ATTR_CQM` sub-attributes.
+/// `NL80211_CMD_NOTIFY_CQM` notification.
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
 pub struct Nl80211EventCqmRssi {
-    /// `NL80211_ATTR_WIPHY`: the wiphy index of the reporting interface.
-    pub wiphy: u32,
-    /// `NL80211_ATTR_IFINDEX`: the interface index.
-    pub if_index: u32,
     /// `NL80211_ATTR_MAC`: the peer MAC, when the kernel included it.
     pub mac: Option<[u8; ETH_ALEN]>,
     /// The nested `NL80211_ATTR_CQM` sub-attributes
@@ -174,9 +162,44 @@ pub struct Nl80211EventCqmRssi {
 
 /// A multicast nl80211 event received from the kernel, e.g. on the `mlme`,
 /// `scan` or `config` groups (see [`crate::new_multicast_connection`]).
+///
+/// Use [`Self::context`] to filter events by interface before matching
+/// [`Self::kind`].
+///
+/// ```
+/// use wl_nl80211::{Nl80211Event, Nl80211EventKind};
+///
+/// fn scan_finished(event: &Nl80211Event, if_index: u32) -> bool {
+///     event.context.if_index == Some(if_index)
+///         && matches!(event.kind, Nl80211EventKind::NewScanResults)
+/// }
+/// ```
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
-pub enum Nl80211Event {
+pub struct Nl80211Event {
+    /// Interface and radio identifiers supplied by the kernel.
+    pub context: Nl80211EventContext,
+    /// The event and its command-specific data.
+    pub kind: Nl80211EventKind,
+}
+
+/// Identifiers reported with an event, including [`Nl80211EventKind::Unknown`].
+/// Each field is `None` when the corresponding attribute is absent.
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Default)]
+#[non_exhaustive]
+pub struct Nl80211EventContext {
+    /// Interface index (`NL80211_ATTR_IFINDEX`).
+    pub if_index: Option<u32>,
+    /// Physical radio index (`NL80211_ATTR_WIPHY`), which may be zero.
+    pub wiphy: Option<u32>,
+    /// Wireless device identifier (`NL80211_ATTR_WDEV`).
+    pub wdev: Option<u64>,
+}
+
+/// Command-specific data of an [`Nl80211Event`].
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub enum Nl80211EventKind {
     /// `NL80211_CMD_AUTHENTICATE` event: the authentication result.
     Authenticated(Nl80211EventAuthenticated),
     /// `NL80211_CMD_ASSOCIATE` event: the association result.
@@ -216,7 +239,7 @@ pub enum Nl80211Event {
     WiphyRegChange(Nl80211EventWiphyRegChange),
     /// `NL80211_CMD_DEL_STATION` notification.
     StationDeleted(Nl80211EventStationDeleted),
-    /// Any other command, preserving all attributes from the raw message.
+    /// An unclassified event, preserving all attributes from the message.
     Unknown(Nl80211Message),
 }
 
@@ -231,168 +254,133 @@ impl Nl80211Event {
     /// parsed as an nl80211 message.
     pub fn parse(
         msg: NetlinkMessage<RawGenlMessage>,
-    ) -> Result<Nl80211Event, Nl80211Error> {
+    ) -> Result<Self, Nl80211Error> {
         let (header, payload) = msg.into_parts();
-        match payload {
-            NetlinkPayload::InnerMessage(raw_genlmsg) => {
-                match raw_genlmsg.parse_into_genlmsg::<Nl80211Message>() {
-                    Ok(genl_msg) => {
-                        let nl_msg = genl_msg.payload;
-                        match nl_msg.cmd {
-                            Nl80211Command::ExternalAuth => {
-                                Ok(parse_external_auth(nl_msg))
-                            }
-                            Nl80211Command::Connect => {
-                                Ok(parse_connect(&nl_msg))
-                            }
-                            Nl80211Command::Disconnect => {
-                                Ok(parse_disconnect(nl_msg))
-                            }
-                            Nl80211Command::Deauthenticate => {
-                                Ok(match attr_frame_reason(&nl_msg) {
-                                    Some(reason) => {
-                                        Nl80211Event::Deauthenticated(reason)
-                                    }
-                                    None => Nl80211Event::Unknown(nl_msg),
-                                })
-                            }
-                            Nl80211Command::Disassociate => {
-                                Ok(match attr_frame_reason(&nl_msg) {
-                                    Some(reason) => {
-                                        Nl80211Event::Disassociated(reason)
-                                    }
-                                    None => Nl80211Event::Unknown(nl_msg),
-                                })
-                            }
-                            Nl80211Command::Frame => {
-                                let frame =
-                                    attr_frame(&nl_msg).ok_or_else(|| {
-                                        Nl80211Error::DecodeFailed(
-                                            "NL80211_CMD_FRAME event has no \
-                                         NL80211_ATTR_FRAME"
-                                                .into(),
-                                        )
-                                    })?;
-                                Ok(Nl80211Event::Frame(
-                                    Ieee80211Frame::parse(&frame)
-                                        .map_err(Nl80211Error::DecodeFailed)?,
-                                ))
-                            }
-                            Nl80211Command::PortAuthorized => {
-                                Ok(Nl80211Event::PortAuthorized)
-                            }
-                            Nl80211Command::TriggerScan => {
-                                Ok(Nl80211Event::ScanStart)
-                            }
-                            Nl80211Command::NewScanResults => {
-                                Ok(Nl80211Event::NewScanResults)
-                            }
-                            Nl80211Command::Authenticate => {
-                                Ok(parse_authenticate(&nl_msg))
-                            }
-                            Nl80211Command::Associate => {
-                                Ok(parse_associate(&nl_msg))
-                            }
-                            Nl80211Command::ControlPortFrame => {
-                                let frame =
-                                    attr_frame(&nl_msg).ok_or_else(|| {
-                                        Nl80211Error::DecodeFailed(
-                                        "NL80211_CMD_CONTROL_PORT_FRAME event \
-                                         has no NL80211_ATTR_FRAME"
-                                            .into(),
-                                    )
-                                    })?;
-                                let frame = Ieee80211EapolFrame::parse(&frame)
-                                    .map_err(Nl80211Error::DecodeFailed)?;
-                                Ok(Nl80211Event::ControlPortFrame(frame))
-                            }
-                            Nl80211Command::NotifyCqm => Ok(parse_cqm(&nl_msg)),
-                            // The driver reports a GTK rekey it performed
-                            // itself; without the replay counter there is
-                            // nothing to sync, so it stays unmodelled.
-                            Nl80211Command::SetRekeyOffload => {
-                                Ok(match parse_rekey_offload(&nl_msg) {
-                                    Some(rekey) => {
-                                        Nl80211Event::RekeyOffload(rekey)
-                                    }
-                                    None => Nl80211Event::Unknown(nl_msg),
-                                })
-                            }
-                            // The kernel also uses SET_WOWLAN as a wakeup
-                            // notification; without the wakeup attribute
-                            // (e.g. echoing our own trigger config) it
-                            // stays an unmodelled event.
-                            Nl80211Command::SetWowlan => {
-                                Ok(match attr_wowlan_wakeup(&nl_msg) {
-                                    Some(reasons) => {
-                                        Nl80211Event::WowlanWakeup(reasons)
-                                    }
-                                    None => Nl80211Event::Unknown(nl_msg),
-                                })
-                            }
-                            Nl80211Command::RadarDetect => {
-                                Ok(match parse_radar_detect(&nl_msg) {
-                                    Some(event) => {
-                                        Nl80211Event::RadarDetect(event)
-                                    }
-                                    None => Nl80211Event::Unknown(nl_msg),
-                                })
-                            }
-                            Nl80211Command::RegChange => {
-                                Ok(Nl80211Event::RegChange(
-                                    Nl80211EventRegChange {
-                                        alpha2: attr_reg_alpha2(&nl_msg),
-                                    },
-                                ))
-                            }
-                            Nl80211Command::WiphyRegChange => {
-                                Ok(match attr_wiphy(&nl_msg) {
-                                    Some(wiphy) => {
-                                        Nl80211Event::WiphyRegChange(
-                                            Nl80211EventWiphyRegChange {
-                                                wiphy,
-                                                alpha2: attr_reg_alpha2(
-                                                    &nl_msg,
-                                                ),
-                                            },
-                                        )
-                                    }
-                                    None => Nl80211Event::Unknown(nl_msg),
-                                })
-                            }
-                            Nl80211Command::DelStation => {
-                                Ok(match parse_station_deleted(&nl_msg) {
-                                    Some(event) => {
-                                        Nl80211Event::StationDeleted(event)
-                                    }
-                                    None => Nl80211Event::Unknown(nl_msg),
-                                })
-                            }
-                            _ => Ok(Nl80211Event::Unknown(nl_msg)),
-                        }
-                    }
-                    Err(e) => Err(Nl80211Error::from(e)),
-                }
+        let msg = match payload {
+            NetlinkPayload::InnerMessage(raw) => {
+                raw.parse_into_genlmsg::<Nl80211Message>()?.payload
             }
             NetlinkPayload::Error(err) => {
-                Err(Nl80211Error::from_netlink_error(err, None))
+                return Err(Nl80211Error::from_netlink_error(err, None));
             }
-            payload => Err(Nl80211Error::unexpected_raw_message(
-                NetlinkMessage::new(header, payload),
-            )),
-        }
+            payload => {
+                return Err(Nl80211Error::unexpected_raw_message(
+                    NetlinkMessage::new(header, payload),
+                ));
+            }
+        };
+        let context = parse_context(&msg);
+        let kind = Nl80211EventKind::parse(msg, &context)?;
+        Ok(Self { context, kind })
     }
 }
 
-fn parse_disconnect(msg: Nl80211Message) -> Nl80211Event {
+fn parse_context(msg: &Nl80211Message) -> Nl80211EventContext {
+    let mut context = Nl80211EventContext::default();
+    for attr in &msg.attributes {
+        match attr {
+            Nl80211Attr::IfIndex(v) => context.if_index = Some(*v),
+            Nl80211Attr::Wiphy(v) => context.wiphy = Some(*v),
+            Nl80211Attr::Wdev(v) => context.wdev = Some(*v),
+            _ => {}
+        }
+    }
+    context
+}
+
+impl Nl80211EventKind {
+    fn parse(
+        msg: Nl80211Message,
+        context: &Nl80211EventContext,
+    ) -> Result<Self, Nl80211Error> {
+        Ok(match msg.cmd {
+            Nl80211Command::ExternalAuth => {
+                Self::ExternalAuth(parse_external_auth(msg))
+            }
+            Nl80211Command::Connect => Self::ConnectResult(parse_connect(&msg)),
+            Nl80211Command::Disconnect => {
+                Self::Disconnect(parse_disconnect(&msg))
+            }
+            Nl80211Command::Deauthenticate => match attr_frame_reason(&msg) {
+                Some(reason) => Self::Deauthenticated(reason),
+                None => Self::Unknown(msg),
+            },
+            Nl80211Command::Disassociate => match attr_frame_reason(&msg) {
+                Some(reason) => Self::Disassociated(reason),
+                None => Self::Unknown(msg),
+            },
+            Nl80211Command::Frame => {
+                let frame = attr_frame(&msg).ok_or_else(|| {
+                    Nl80211Error::DecodeFailed(
+                        "NL80211_CMD_FRAME event has no NL80211_ATTR_FRAME"
+                            .into(),
+                    )
+                })?;
+                Self::Frame(Ieee80211Frame::parse(&frame)?)
+            }
+            Nl80211Command::PortAuthorized => Self::PortAuthorized,
+            Nl80211Command::TriggerScan => Self::ScanStart,
+            Nl80211Command::NewScanResults => Self::NewScanResults,
+            Nl80211Command::Authenticate => {
+                Self::Authenticated(parse_authenticate(&msg))
+            }
+            Nl80211Command::Associate => {
+                Self::Associated(parse_associate(&msg))
+            }
+            Nl80211Command::ControlPortFrame => {
+                let frame = attr_frame(&msg).ok_or_else(|| {
+                    Nl80211Error::DecodeFailed(
+                        "NL80211_CMD_CONTROL_PORT_FRAME event has no \
+                         NL80211_ATTR_FRAME"
+                            .into(),
+                    )
+                })?;
+                Self::ControlPortFrame(Ieee80211EapolFrame::parse(&frame)?)
+            }
+            Nl80211Command::NotifyCqm => Self::CqmRssi(parse_cqm(&msg)),
+            Nl80211Command::SetRekeyOffload => {
+                match parse_rekey_offload(&msg) {
+                    Some(rekey) => Self::RekeyOffload(rekey),
+                    None => Self::Unknown(msg),
+                }
+            }
+            // SET_WOWLAN can also echo a trigger configuration, not a wakeup.
+            Nl80211Command::SetWowlan => match attr_wowlan_wakeup(&msg) {
+                Some(reasons) => Self::WowlanWakeup(reasons),
+                None => Self::Unknown(msg),
+            },
+            Nl80211Command::RadarDetect => match parse_radar_detect(&msg) {
+                Some(event) => Self::RadarDetect(event),
+                None => Self::Unknown(msg),
+            },
+            Nl80211Command::RegChange => {
+                Self::RegChange(Nl80211EventRegChange {
+                    alpha2: attr_reg_alpha2(&msg),
+                })
+            }
+            Nl80211Command::WiphyRegChange if context.wiphy.is_some() => {
+                Self::WiphyRegChange(Nl80211EventWiphyRegChange {
+                    alpha2: attr_reg_alpha2(&msg),
+                })
+            }
+            Nl80211Command::DelStation => match parse_station_deleted(&msg) {
+                Some(event) => Self::StationDeleted(event),
+                None => Self::Unknown(msg),
+            },
+            _ => Self::Unknown(msg),
+        })
+    }
+}
+
+fn parse_disconnect(msg: &Nl80211Message) -> Nl80211EventDisconnect {
     let from_ap = msg
         .attributes
         .iter()
         .any(|attr| matches!(attr, Nl80211Attr::DisconnectedByAp));
-    Nl80211Event::Disconnect(Nl80211EventDisconnect {
-        reason: attr_reason(&msg),
+    Nl80211EventDisconnect {
+        reason: attr_reason(msg),
         from_ap,
-    })
+    }
 }
 
 fn parse_radar_detect(msg: &Nl80211Message) -> Option<Nl80211EventRadarDetect> {
@@ -404,8 +392,7 @@ fn parse_radar_detect(msg: &Nl80211Message) -> Option<Nl80211EventRadarDetect> {
         Nl80211Attr::RadarEvent(event) => Some(*event),
         _ => None,
     })?;
-    let wiphy = attr_wiphy(msg);
-    Some(Nl80211EventRadarDetect { wiphy, freq, event })
+    Some(Nl80211EventRadarDetect { freq, event })
 }
 
 fn parse_station_deleted(
@@ -415,18 +402,7 @@ fn parse_station_deleted(
         Nl80211Attr::Mac(mac) => Some(*mac),
         _ => None,
     })?;
-    let if_index = msg.attributes.iter().find_map(|attr| match attr {
-        Nl80211Attr::IfIndex(if_index) => Some(*if_index),
-        _ => None,
-    });
-    Some(Nl80211EventStationDeleted { if_index, mac })
-}
-
-fn attr_wiphy(msg: &Nl80211Message) -> Option<u32> {
-    msg.attributes.iter().find_map(|attr| match attr {
-        Nl80211Attr::Wiphy(wiphy) => Some(*wiphy),
-        _ => None,
-    })
+    Some(Nl80211EventStationDeleted { mac })
 }
 
 fn attr_reg_alpha2(msg: &Nl80211Message) -> Option<[u8; 2]> {
@@ -436,7 +412,7 @@ fn attr_reg_alpha2(msg: &Nl80211Message) -> Option<[u8; 2]> {
     })
 }
 
-fn parse_external_auth(msg: Nl80211Message) -> Nl80211Event {
+fn parse_external_auth(msg: Nl80211Message) -> Nl80211EventExternalAuth {
     let action = msg.attributes.iter().find_map(|attr| match attr {
         Nl80211Attr::ExternalAuthAction(action) => Some(*action),
         _ => None,
@@ -470,14 +446,14 @@ fn parse_external_auth(msg: Nl80211Message) -> Nl80211Event {
         _ => None,
     });
 
-    Nl80211Event::ExternalAuth(Nl80211EventExternalAuth {
+    Nl80211EventExternalAuth {
         action,
         ssid,
         bssid,
         akm_suites,
         mld_address,
         message: msg,
-    })
+    }
 }
 
 fn attr_status(msg: &Nl80211Message) -> Ieee80211StatusCode {
@@ -612,42 +588,33 @@ fn parse_rekey_offload(
     Some(Nl80211EventRekeyOffload { bssid, replay_ctr })
 }
 
-fn parse_cqm(msg: &Nl80211Message) -> Nl80211Event {
-    let mut wiphy = 0;
-    let mut if_index = 0;
+fn parse_cqm(msg: &Nl80211Message) -> Nl80211EventCqmRssi {
     let mut mac = None;
     let mut events = Vec::new();
     for attr in &msg.attributes {
         match attr {
-            Nl80211Attr::Wiphy(w) => wiphy = *w,
-            Nl80211Attr::IfIndex(i) => if_index = *i,
             Nl80211Attr::Mac(m) => mac = Some(*m),
             Nl80211Attr::Cqm(cqm) => events.extend(cqm.iter().cloned()),
             _ => {}
         }
     }
-    Nl80211Event::CqmRssi(Nl80211EventCqmRssi {
-        wiphy,
-        if_index,
-        mac,
-        events,
-    })
+    Nl80211EventCqmRssi { mac, events }
 }
 
 /// The result of a `NL80211_CMD_CONNECT`: the status plus the
 /// (re)association request and response IEs the driver reports on
 /// success.
-fn parse_connect(msg: &Nl80211Message) -> Nl80211Event {
-    Nl80211Event::ConnectResult(Nl80211EventConnectResult {
+fn parse_connect(msg: &Nl80211Message) -> Nl80211EventConnectResult {
+    Nl80211EventConnectResult {
         status: attr_status(msg),
         timed_out: attr_timed_out(msg),
         timeout_reason: attr_timeout_reason(msg),
         req_ie: attr_req_ie(msg),
         resp_ie: attr_resp_ie(msg),
-    })
+    }
 }
 
-fn parse_authenticate(msg: &Nl80211Message) -> Nl80211Event {
+fn parse_authenticate(msg: &Nl80211Message) -> Nl80211EventAuthenticated {
     let timed_out = attr_timed_out(msg);
     let mut status = attr_status(msg);
     let frame = attr_frame(msg)
@@ -667,14 +634,14 @@ fn parse_authenticate(msg: &Nl80211Message) -> Nl80211Event {
         status = Ieee80211StatusCode::UnspecifiedFailure;
     }
 
-    Nl80211Event::Authenticated(Nl80211EventAuthenticated {
+    Nl80211EventAuthenticated {
         status,
         frame,
         timed_out,
-    })
+    }
 }
 
-fn parse_associate(msg: &Nl80211Message) -> Nl80211Event {
+fn parse_associate(msg: &Nl80211Message) -> Nl80211EventAssociated {
     let timed_out = attr_timed_out(msg);
     // mac80211/cfg80211 deliver the (Re)Association Response as a full
     // management frame in NL80211_ATTR_FRAME, without
@@ -703,9 +670,9 @@ fn parse_associate(msg: &Nl80211Message) -> Nl80211Event {
     let ies =
         attr_ie(msg).or_else(|| assoc_frame.as_ref()?.elements_bytes().ok());
 
-    Nl80211Event::Associated(Nl80211EventAssociated {
+    Nl80211EventAssociated {
         status,
         ies,
         timed_out,
-    })
+    }
 }
