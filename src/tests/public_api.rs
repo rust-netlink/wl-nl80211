@@ -6,16 +6,15 @@ use crate::{
     ErrorKind, Ieee80211EhtMcsNssSuppBw, Ieee80211ElementCountry,
     Ieee80211ElementOperating, Ieee80211ElementSubBand, Ieee80211FrameTypeCtl,
     Ieee80211FrameTypeData, Ieee80211FrameTypeExt, Ieee80211FrameTypeMgmt,
-    Nl80211BssParsed, Nl80211ConnectParsed, Nl80211CqmRequestBuilder,
+    Nl80211AttrsBuilder, Nl80211BssParsed, Nl80211ConnectParsed, Nl80211Cqm,
     Nl80211DfsState, Nl80211Error, Nl80211EventDisconnect,
     Nl80211EventRadarDetect, Nl80211EventRegChange, Nl80211EventStationDeleted,
-    Nl80211EventWiphyRegChange, Nl80211IfaceParsed, Nl80211KeyParsed,
-    Nl80211KeyRequestBuilder, Nl80211MacAclRequest, Nl80211RadarDetectRequest,
-    Nl80211RegGetRequest, Nl80211RegSetRequest,
-    Nl80211RekeyOffloadRequestBuilder, Nl80211ScanParsed, Nl80211SetKeyRequest,
-    Nl80211StationDumpRequest, Nl80211StationGetRequest, Nl80211TxPowerSetting,
-    Nl80211WiphyParsed, Nl80211WmmRule, Nl80211WowlanRequestBuilder, genl,
-    packet_nl80211, proto, sys,
+    Nl80211EventWiphyRegChange, Nl80211IfaceParsed, Nl80211Key,
+    Nl80211KeyParsed, Nl80211MacAclRequest, Nl80211RadarDetectRequest,
+    Nl80211RegGetRequest, Nl80211RegSetRequest, Nl80211RekeyOffload,
+    Nl80211ScanParsed, Nl80211SetKeyRequest, Nl80211StationDumpRequest,
+    Nl80211StationGetRequest, Nl80211TxPowerSetting, Nl80211WiphyParsed,
+    Nl80211WmmRule, Nl80211Wowlan, genl, packet_nl80211, proto, sys,
 };
 
 #[test]
@@ -61,13 +60,13 @@ fn connection_constructors_use_nl80211_error() {
 
 #[test]
 fn reachable_public_types_are_nameable() {
-    let _ = type_name::<Option<Nl80211KeyRequestBuilder>>();
+    let _ = type_name::<Option<Nl80211AttrsBuilder<Nl80211Key>>>();
     let _ = type_name::<Option<Nl80211SetKeyRequest>>();
-    let _ = type_name::<Option<Nl80211CqmRequestBuilder>>();
-    let _ = type_name::<Option<Nl80211RekeyOffloadRequestBuilder>>();
+    let _ = type_name::<Option<Nl80211AttrsBuilder<Nl80211Cqm>>>();
+    let _ = type_name::<Option<Nl80211AttrsBuilder<Nl80211RekeyOffload>>>();
     let _ = type_name::<Option<Nl80211StationDumpRequest>>();
     let _ = type_name::<Option<Nl80211StationGetRequest>>();
-    let _ = type_name::<Option<Nl80211WowlanRequestBuilder>>();
+    let _ = type_name::<Option<Nl80211AttrsBuilder<Nl80211Wowlan>>>();
     let _ = type_name::<Option<Nl80211RegGetRequest>>();
     let _ = type_name::<Option<Nl80211RegSetRequest>>();
     let _ = type_name::<Option<Nl80211MacAclRequest>>();

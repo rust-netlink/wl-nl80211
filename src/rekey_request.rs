@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
+use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST, Nla};
 
 use crate::{
-    Ieee80211AkmSuite, Nl80211Attr, Nl80211Command, Nl80211Error,
-    Nl80211Handle, Nl80211Message, Nl80211RekeyData, nl80211_execute_ack,
+    Ieee80211AkmSuite, Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command,
+    Nl80211Error, Nl80211Handle, Nl80211Message, Nl80211RekeyData,
+    builder::replace_nested_attr, nl80211_execute_ack,
 };
 
 /// Helper to build the attribute list for a `NL80211_CMD_SET_REKEY_OFFLOAD`
@@ -19,66 +20,88 @@ pub struct Nl80211RekeyOffload;
 impl Nl80211RekeyOffload {
     /// Start building a `NL80211_CMD_SET_REKEY_OFFLOAD` request for
     /// `if_index`.
-    #[allow(clippy::new_ret_no_self)]
-    pub fn new(if_index: u32) -> Nl80211RekeyOffloadRequestBuilder {
-        Nl80211RekeyOffloadRequestBuilder {
-            if_index,
-            kek: Vec::new(),
-            kck: Vec::new(),
-            replay_ctr: Vec::new(),
-            akm: Ieee80211AkmSuite::Sae,
-        }
+    pub fn new(if_index: u32) -> Nl80211AttrsBuilder<Self> {
+        Nl80211AttrsBuilder::<Self>::new()
+            .if_index(if_index)
+            .replace(Nl80211Attr::RekeyData(vec![
+                Nl80211RekeyData::Kek(Vec::new()),
+                Nl80211RekeyData::Kck(Vec::new()),
+                Nl80211RekeyData::ReplayCtr(Vec::new()),
+                Nl80211RekeyData::Akm(u32::from(Ieee80211AkmSuite::Sae)),
+            ]))
     }
 }
 
-/// Builder for the attributes of a `NL80211_CMD_SET_REKEY_OFFLOAD` request.
-#[derive(Debug)]
-pub struct Nl80211RekeyOffloadRequestBuilder {
-    if_index: u32,
-    kek: Vec<u8>,
-    kck: Vec<u8>,
-    replay_ctr: Vec<u8>,
-    akm: Ieee80211AkmSuite,
-}
+impl Nl80211AttrsBuilder<Nl80211RekeyOffload> {
+    fn update_rekey(
+        self,
+        update: impl FnOnce(&mut Vec<Nl80211RekeyData>),
+    ) -> Self {
+        let kind = Nl80211Attr::RekeyData(Vec::new()).kind_bare();
+        self.update_attr(kind, |attrs| {
+            if !matches!(attrs.first(), Some(Nl80211Attr::RekeyData(_))) {
+                attrs.clear();
+                attrs.push(Nl80211Attr::RekeyData(Vec::new()));
+            }
+            if let Some(Nl80211Attr::RekeyData(rekey_attrs)) = attrs.first_mut()
+            {
+                update(rekey_attrs);
+            }
+        })
+    }
 
-impl Nl80211RekeyOffloadRequestBuilder {
     /// Key Encryption Key (16-32 bytes depending on AKM).
-    pub fn kek(mut self, kek: Vec<u8>) -> Self {
-        self.kek = kek;
-        self
+    pub fn kek(self, kek: Vec<u8>) -> Self {
+        self.update_rekey(|data| {
+            replace_nested_attr(
+                data,
+                Nl80211RekeyData::Kek(kek),
+                rekey_attr_rank,
+            )
+        })
     }
 
     /// Key Confirmation Key (16-24 bytes depending on AKM).
-    pub fn kck(mut self, kck: Vec<u8>) -> Self {
-        self.kck = kck;
-        self
+    pub fn kck(self, kck: Vec<u8>) -> Self {
+        self.update_rekey(|data| {
+            replace_nested_attr(
+                data,
+                Nl80211RekeyData::Kck(kck),
+                rekey_attr_rank,
+            )
+        })
     }
 
     /// Replay counter (8 bytes).
-    pub fn replay_ctr(mut self, replay_ctr: [u8; 8]) -> Self {
-        self.replay_ctr = replay_ctr.to_vec();
-        self
+    pub fn replay_ctr(self, replay_ctr: [u8; 8]) -> Self {
+        self.update_rekey(|data| {
+            replace_nested_attr(
+                data,
+                Nl80211RekeyData::ReplayCtr(replay_ctr.to_vec()),
+                rekey_attr_rank,
+            )
+        })
     }
 
     /// AKM suite, e.g. [`Ieee80211AkmSuite::Sae`].
-    pub fn akm(mut self, akm: Ieee80211AkmSuite) -> Self {
-        self.akm = akm;
-        self
+    pub fn akm(self, akm: Ieee80211AkmSuite) -> Self {
+        self.update_rekey(|data| {
+            replace_nested_attr(
+                data,
+                Nl80211RekeyData::Akm(u32::from(akm)),
+                rekey_attr_rank,
+            )
+        })
     }
+}
 
-    /// Build the attribute list for a `NL80211_CMD_SET_REKEY_OFFLOAD`
-    /// request.
-    pub fn build(self) -> Vec<Nl80211Attr> {
-        let akm = u32::from(self.akm);
-        vec![
-            Nl80211Attr::IfIndex(self.if_index),
-            Nl80211Attr::RekeyData(vec![
-                Nl80211RekeyData::Kek(self.kek),
-                Nl80211RekeyData::Kck(self.kck),
-                Nl80211RekeyData::ReplayCtr(self.replay_ctr),
-                Nl80211RekeyData::Akm(akm),
-            ]),
-        ]
+fn rekey_attr_rank(attr: &Nl80211RekeyData) -> u8 {
+    match attr {
+        Nl80211RekeyData::Kek(_) => 0,
+        Nl80211RekeyData::Kck(_) => 1,
+        Nl80211RekeyData::ReplayCtr(_) => 2,
+        Nl80211RekeyData::Akm(_) => 3,
+        _ => 4,
     }
 }
 

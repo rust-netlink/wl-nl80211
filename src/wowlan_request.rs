@@ -3,8 +3,8 @@
 use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
 
 use crate::{
-    Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Handle, Nl80211Message,
-    Nl80211WowlanTrigger, nl80211_execute_ack,
+    Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command, Nl80211Error,
+    Nl80211Handle, Nl80211Message, Nl80211WowlanTrigger, nl80211_execute_ack,
 };
 
 /// Helper to build the attribute list for a `NL80211_CMD_SET_WOWLAN`
@@ -18,37 +18,19 @@ pub struct Nl80211Wowlan;
 
 impl Nl80211Wowlan {
     /// Start building a `NL80211_CMD_SET_WOWLAN` request for `if_index`.
-    #[allow(clippy::new_ret_no_self)]
-    pub fn new(if_index: u32) -> Nl80211WowlanRequestBuilder {
-        Nl80211WowlanRequestBuilder {
-            if_index,
-            triggers: Vec::new(),
-        }
+    pub fn new(if_index: u32) -> Nl80211AttrsBuilder<Self> {
+        Nl80211AttrsBuilder::<Self>::new()
+            .if_index(if_index)
+            .replace(Nl80211Attr::WowlanTriggers(Vec::new()))
     }
 }
 
-/// Builder for the attributes of a `NL80211_CMD_SET_WOWLAN` request.
-#[derive(Debug)]
-pub struct Nl80211WowlanRequestBuilder {
-    if_index: u32,
-    triggers: Vec<Nl80211WowlanTrigger>,
-}
-
-impl Nl80211WowlanRequestBuilder {
+impl Nl80211AttrsBuilder<Nl80211Wowlan> {
     /// The WoWLAN triggers to arm, e.g.
     /// `[Nl80211WowlanTrigger::Disconnect,
     /// Nl80211WowlanTrigger::GtkRekeyFailure]`.
-    pub fn triggers(mut self, triggers: Vec<Nl80211WowlanTrigger>) -> Self {
-        self.triggers = triggers;
-        self
-    }
-
-    /// Build the attribute list for a `NL80211_CMD_SET_WOWLAN` request.
-    pub fn build(self) -> Vec<Nl80211Attr> {
-        vec![
-            Nl80211Attr::IfIndex(self.if_index),
-            Nl80211Attr::WowlanTriggers(self.triggers),
-        ]
+    pub fn triggers(self, triggers: Vec<Nl80211WowlanTrigger>) -> Self {
+        self.replace(Nl80211Attr::WowlanTriggers(triggers))
     }
 }
 

@@ -73,7 +73,7 @@ pub use self::connection::new_connection_with_socket;
 #[cfg(feature = "tokio_socket")]
 pub use self::connection::new_multicast_connection;
 pub use self::connection::new_multicast_connection_with_socket;
-pub use self::cqm::{Nl80211Cqm, Nl80211CqmRequest, Nl80211CqmRequestBuilder};
+pub use self::cqm::{Nl80211Cqm, Nl80211CqmRequest};
 pub use self::error::{ErrorKind, Nl80211Error};
 pub use self::event::{
     Nl80211Event, Nl80211EventAssocMloReconf, Nl80211EventAssociated,
@@ -91,8 +91,7 @@ pub use self::iface::{
     Nl80211InterfaceVendorRequest, Nl80211NewInterface, Nl80211Vendor,
 };
 pub use self::key_request::{
-    Nl80211Key, Nl80211KeyRequest, Nl80211KeyRequestBuilder,
-    Nl80211SetKeyRequest,
+    Nl80211Key, Nl80211KeyRequest, Nl80211SetKeyRequest,
 };
 pub use self::parsed::{
     Nl80211BssParsed, Nl80211ConnectParsed, Nl80211IfaceParsed,
@@ -103,7 +102,6 @@ pub use self::reg::{
 };
 pub use self::rekey_request::{
     Nl80211RekeyOffload, Nl80211RekeyOffloadRequest,
-    Nl80211RekeyOffloadRequestBuilder,
 };
 pub use self::scan::{
     Nl80211Scan, Nl80211ScanGetRequest, Nl80211ScanHandle,
@@ -120,9 +118,7 @@ pub use self::wiphy::{
     Nl80211Channel, Nl80211WiphyGetRequest, Nl80211WiphyHandle,
     Nl80211WiphySetRequest,
 };
-pub use self::wowlan_request::{
-    Nl80211Wowlan, Nl80211WowlanRequest, Nl80211WowlanRequestBuilder,
-};
+pub use self::wowlan_request::{Nl80211Wowlan, Nl80211WowlanRequest};
 
 /// Length of an IEEE 802 MAC address in octets.
 pub(crate) const ETH_ALEN: usize = 6;
