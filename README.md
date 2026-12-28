@@ -12,8 +12,8 @@ crate and re-exported here for compatibility.
 
 ## Features
 
-- Interface operations, including dump, create, delete, configure, and
-  vendor commands.
+- Interface operations, including parsed dumps, lookup by index or name,
+  creation, deletion, configuration, and vendor commands.
 - Wiphy dump and configuration operations, plus parsed wiphy capabilities.
 - Scan triggering, scan result dumps, scheduled scan management, and parsed
   scan configurations and BSS results.

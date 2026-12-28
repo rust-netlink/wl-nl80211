@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 
-use futures_util::TryStreamExt;
-
 use crate::parsed::validate_ifname;
 use crate::{
     Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command, Nl80211Error,
@@ -90,6 +88,36 @@ impl Nl80211InterfaceHandle {
         Nl80211InterfaceGetRequest::new(self.0.clone(), attributes)
     }
 
+    /// Retrieve all wireless interfaces as parsed configurations.
+    ///
+    /// Retry the dump on [`Nl80211Error::IncompleteDump`]. No partial
+    /// results are returned.
+    pub async fn dump_parsed(
+        &self,
+    ) -> Result<Vec<Nl80211IfaceParsed>, Nl80211Error> {
+        self.get(Vec::new()).execute_parsed().await
+    }
+
+    /// Retrieve one interface by index without dumping all interfaces.
+    ///
+    /// Kernel errors are propagated. A successful request with no interface
+    /// reply returns [`Nl80211Error::NotFound`].
+    pub async fn get_parsed(
+        &self,
+        if_index: u32,
+    ) -> Result<Nl80211IfaceParsed, Nl80211Error> {
+        self.get(vec![Nl80211Attr::IfIndex(if_index)])
+            .execute_parsed()
+            .await?
+            .into_iter()
+            .next()
+            .ok_or_else(|| {
+                Nl80211Error::NotFound(format!(
+                    "wireless interface index {if_index} not found"
+                ))
+            })
+    }
+
     /// Set wireless interfaces attributes
     pub fn set(
         &self,
@@ -111,16 +139,15 @@ impl Nl80211InterfaceHandle {
         if_name: &str,
     ) -> Result<Nl80211IfaceParsed, Nl80211Error> {
         validate_ifname("if_name", if_name)?;
-        let mut stream = self.get(Vec::new()).execute().await;
-        while let Some(msg) = stream.try_next().await? {
-            let parsed = Nl80211IfaceParsed::from(&msg.payload);
-            if parsed.if_name.as_deref() == Some(if_name) {
-                return Ok(parsed);
-            }
-        }
-        Err(Nl80211Error::NotFound(format!(
-            "wireless interface `{if_name}` not found"
-        )))
+        self.dump_parsed()
+            .await?
+            .into_iter()
+            .find(|iface| iface.if_name.as_deref() == Some(if_name))
+            .ok_or_else(|| {
+                Nl80211Error::NotFound(format!(
+                    "wireless interface `{if_name}` not found"
+                ))
+            })
     }
 
     /// Apply the interface configuration.
