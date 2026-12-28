@@ -4,11 +4,10 @@ use netlink_packet_core::{EthernetProtocol, Parseable};
 
 use crate::{
     Ieee80211CapabilityInfo, Ieee80211ElementHeCap, Ieee80211ElementHtCap,
-    NL80211_HIDDEN_SSID_NOT_IN_USE, Nl80211AclPolicy, Nl80211Attr,
-    Nl80211AuthType, Nl80211ChannelWidth, Nl80211Command, Nl80211HiddenSsid,
-    Nl80211MacAcl, Nl80211RadarDetect, Nl80211Ssid, Nl80211StaFlagUpdate,
-    Nl80211StaFlags, Nl80211StartAp, Nl80211StationAdd, Nl80211StationDel,
-    Nl80211StationSet, Nl80211StopAp,
+    Nl80211AclPolicy, Nl80211Attr, Nl80211AuthType, Nl80211ChannelWidth,
+    Nl80211Command, Nl80211HiddenSsid, Nl80211MacAcl, Nl80211RadarDetect,
+    Nl80211Ssid, Nl80211StaFlagUpdate, Nl80211StaFlags, Nl80211StartAp,
+    Nl80211StationAdd, Nl80211StationDel, Nl80211StationSet, Nl80211StopAp,
 };
 
 #[test]
@@ -23,7 +22,7 @@ fn test_start_ap_builder() {
         .beacon_tail(beacon_tail.clone())
         .beacon_interval(100)
         .dtim_period(2)
-        .hidden_ssid(NL80211_HIDDEN_SSID_NOT_IN_USE)
+        .hidden_ssid(Nl80211HiddenSsid::NotInUse)
         .auth_type(Nl80211AuthType::OpenSystem)
         .control_port(EthernetProtocol::Pae)
         .ap_isolate(true)

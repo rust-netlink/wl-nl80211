@@ -9,15 +9,6 @@ use crate::{
     Nl80211WpaVersions, nl80211_execute_ack,
 };
 
-/// `NL80211_HIDDEN_SSID_NOT_IN_USE`.
-pub const NL80211_HIDDEN_SSID_NOT_IN_USE: u32 = 0;
-/// `NL80211_HIDDEN_SSID_ZERO_LEN`: hide the SSID by sending a zero-length
-/// SSID in beacons.
-pub const NL80211_HIDDEN_SSID_ZERO_LEN: u32 = 1;
-/// `NL80211_HIDDEN_SSID_ZERO_CONTENTS`: hide the SSID by zeroing its
-/// contents in beacons.
-pub const NL80211_HIDDEN_SSID_ZERO_CONTENTS: u32 = 2;
-
 /// Builder for `NL80211_CMD_START_AP` / `NL80211_CMD_NEW_BEACON`.
 ///
 /// The kernel builds beacons, probe responses and association responses
@@ -59,7 +50,7 @@ impl Nl80211AttrsBuilder<Nl80211StartAp> {
         self.replace(Nl80211Attr::BeaconTail(tail))
     }
 
-    /// Hidden SSID mode, one of the `NL80211_HIDDEN_SSID_*` constants.
+    /// Hidden SSID mode (`NL80211_ATTR_HIDDEN_SSID`).
     pub fn hidden_ssid(self, mode: impl Into<Nl80211HiddenSsid>) -> Self {
         self.replace(Nl80211Attr::HiddenSsid(mode.into()))
     }
