@@ -83,3 +83,17 @@ pub(crate) fn build_message(
     check_attributes(&attributes)?;
     Ok(Nl80211Message::new(cmd, attributes))
 }
+
+pub(crate) fn reject_fields(
+    command: &str,
+    fields: &[(&str, bool)],
+) -> Result<(), Nl80211Error> {
+    for (field, present) in fields {
+        if *present {
+            return Err(Nl80211Error::invalid_input(format!(
+                "`{field}` is not valid for `{command}`"
+            )));
+        }
+    }
+    Ok(())
+}

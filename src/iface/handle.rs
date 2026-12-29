@@ -161,7 +161,12 @@ impl Nl80211InterfaceHandle {
         &self,
         parsed: Nl80211IfaceParsed,
     ) -> Result<(), Nl80211Error> {
-        let set_iface = parsed.build(Nl80211Command::SetInterface)?;
+        let mut set_iface_config = parsed.clone();
+        set_iface_config.mac = None;
+        set_iface_config.wiphy = None;
+        set_iface_config.tx_power_setting = None;
+        set_iface_config.tx_power_level = None;
+        let set_iface = set_iface_config.build(Nl80211Command::SetInterface)?;
         let set_wiphy = if parsed.tx_power_setting.is_some()
             || parsed.tx_power_level.is_some()
         {
