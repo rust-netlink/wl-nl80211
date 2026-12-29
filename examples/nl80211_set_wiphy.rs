@@ -32,7 +32,7 @@ async fn set_wiphy_params(if_index: u32) {
     let (connection, handle, _) = wl_nl80211::new_connection().unwrap();
     tokio::spawn(connection);
 
-    let attrs = wl_nl80211::Nl80211Channel::new(if_index)
+    let attrs = wl_nl80211::Nl80211Wiphy::new(if_index)
         .frequency(5180)
         .frequency_offset(0)
         .channel_width(wl_nl80211::Nl80211ChannelWidth::NoHt20)

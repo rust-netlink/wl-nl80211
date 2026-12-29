@@ -16,7 +16,7 @@ use crate::{
 /// `NL80211_CMD_GET_INTERFACE`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
-pub struct Nl80211IfaceParsed {
+pub struct Nl80211InterfaceParsed {
     /// Interface index (`NL80211_ATTR_IFINDEX`).
     pub if_index: Option<u32>,
     /// Interface name (`NL80211_ATTR_IFNAME`).
@@ -40,7 +40,7 @@ pub struct Nl80211IfaceParsed {
     pub generation: Option<u32>,
 }
 
-impl Nl80211IfaceParsed {
+impl Nl80211InterfaceParsed {
     /// Create a configuration targeting `if_index`.
     ///
     /// Other fields start unset and can be assigned directly.
@@ -177,7 +177,7 @@ impl Nl80211IfaceParsed {
             }
             _ => {
                 return Err(Nl80211Error::invalid_input(format!(
-                    "`Nl80211IfaceParsed` can not build `{cmd:?}`"
+                    "`Nl80211InterfaceParsed` can not build `{cmd:?}`"
                 )));
             }
         }
@@ -212,7 +212,7 @@ impl Nl80211IfaceParsed {
     }
 }
 
-impl From<&[Nl80211Attr]> for Nl80211IfaceParsed {
+impl From<&[Nl80211Attr]> for Nl80211InterfaceParsed {
     fn from(attrs: &[Nl80211Attr]) -> Self {
         let mut ret = Self::default();
         for attr in attrs {
@@ -242,19 +242,19 @@ impl From<&[Nl80211Attr]> for Nl80211IfaceParsed {
     }
 }
 
-impl From<Vec<Nl80211Attr>> for Nl80211IfaceParsed {
+impl From<Vec<Nl80211Attr>> for Nl80211InterfaceParsed {
     fn from(attrs: Vec<Nl80211Attr>) -> Self {
         Self::from(attrs.as_slice())
     }
 }
 
-impl From<&Nl80211Message> for Nl80211IfaceParsed {
+impl From<&Nl80211Message> for Nl80211InterfaceParsed {
     fn from(msg: &Nl80211Message) -> Self {
         Self::from(msg.attributes.as_slice())
     }
 }
 
-impl From<Nl80211Message> for Nl80211IfaceParsed {
+impl From<Nl80211Message> for Nl80211InterfaceParsed {
     fn from(msg: Nl80211Message) -> Self {
         Self::from(msg.attributes.as_slice())
     }
@@ -277,7 +277,7 @@ mod tests {
             Nl80211Attr::Wdev(0x17_0000_0001),
             Nl80211Attr::Wiphy(3),
         ];
-        let parsed = Nl80211IfaceParsed::from(attrs.clone());
+        let parsed = Nl80211InterfaceParsed::from(attrs.clone());
         assert_eq!(parsed.if_index, Some(7));
         assert_eq!(parsed.if_name.as_deref(), Some("wlan0"));
         assert_eq!(parsed.iftype, Some(Nl80211Iftype::Station));
@@ -301,7 +301,7 @@ mod tests {
             ]
         );
 
-        let parsed_again = Nl80211IfaceParsed::from(&msg);
+        let parsed_again = Nl80211InterfaceParsed::from(&msg);
         assert_eq!(parsed_again.if_index, Some(7));
         assert_eq!(parsed_again.iftype, Some(Nl80211Iftype::Station));
     }
@@ -309,22 +309,22 @@ mod tests {
     #[test]
     fn set_interface_rejects_mac_wiphy_and_tx_power() {
         for config in [
-            Nl80211IfaceParsed {
+            Nl80211InterfaceParsed {
                 if_index: Some(7),
                 mac: Some([0x02, 0x00, 0x00, 0x00, 0x01, 0x00]),
                 ..Default::default()
             },
-            Nl80211IfaceParsed {
+            Nl80211InterfaceParsed {
                 if_index: Some(7),
                 wiphy: Some(3),
                 ..Default::default()
             },
-            Nl80211IfaceParsed {
+            Nl80211InterfaceParsed {
                 if_index: Some(7),
                 tx_power_setting: Some(Nl80211TxPowerSetting::Automatic),
                 ..Default::default()
             },
-            Nl80211IfaceParsed {
+            Nl80211InterfaceParsed {
                 if_index: Some(7),
                 tx_power_level: Some(2000),
                 ..Default::default()
@@ -337,7 +337,7 @@ mod tests {
 
     #[test]
     fn build_new_interface_includes_mac_and_4addr() {
-        let parsed = Nl80211IfaceParsed {
+        let parsed = Nl80211InterfaceParsed {
             wiphy: Some(3),
             if_name: Some("wlan1".to_string()),
             iftype: Some(Nl80211Iftype::Ap),
@@ -365,7 +365,7 @@ mod tests {
 
     #[test]
     fn ifname_is_limited_to_ifnamsiz_and_rejects_nul() {
-        let longest = Nl80211IfaceParsed {
+        let longest = Nl80211InterfaceParsed {
             wiphy: Some(1),
             if_name: Some("a".repeat(15)),
             iftype: Some(Nl80211Iftype::Station),
@@ -373,7 +373,7 @@ mod tests {
         };
         assert!(longest.build(Nl80211Command::NewInterface).is_ok());
 
-        let too_long = Nl80211IfaceParsed {
+        let too_long = Nl80211InterfaceParsed {
             wiphy: Some(1),
             if_name: Some("a".repeat(16)),
             iftype: Some(Nl80211Iftype::Station),
@@ -382,7 +382,7 @@ mod tests {
         let err = too_long.build(Nl80211Command::NewInterface).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::InvalidInput);
 
-        let with_nul = Nl80211IfaceParsed {
+        let with_nul = Nl80211InterfaceParsed {
             wiphy: Some(1),
             if_name: Some("wlan0\0wlan1".to_string()),
             iftype: Some(Nl80211Iftype::Station),
@@ -394,7 +394,7 @@ mod tests {
 
     #[test]
     fn set_wiphy_builds_tx_power_attributes() {
-        let parsed = Nl80211IfaceParsed {
+        let parsed = Nl80211InterfaceParsed {
             if_index: Some(7),
             tx_power_level: Some(2000),
             ..Default::default()
@@ -410,7 +410,7 @@ mod tests {
                 .contains(&Nl80211Attr::WiphyTxPowerLevel(2000))
         );
 
-        let automatic = Nl80211IfaceParsed {
+        let automatic = Nl80211InterfaceParsed {
             if_index: Some(7),
             tx_power_setting: Some(Nl80211TxPowerSetting::Automatic),
             tx_power_level: Some(2000),
@@ -430,7 +430,7 @@ mod tests {
 
     #[test]
     fn set_wiphy_requires_level_for_non_automatic_setting() {
-        let parsed = Nl80211IfaceParsed {
+        let parsed = Nl80211InterfaceParsed {
             if_index: Some(7),
             tx_power_setting: Some(Nl80211TxPowerSetting::Limited),
             ..Default::default()
@@ -441,7 +441,7 @@ mod tests {
 
     #[test]
     fn wdev_is_used_when_ifindex_is_missing() {
-        let parsed = Nl80211IfaceParsed {
+        let parsed = Nl80211InterfaceParsed {
             wdev: Some(0x17_0000_0001),
             iftype: Some(Nl80211Iftype::Ap),
             ..Default::default()
@@ -458,7 +458,7 @@ mod tests {
 
     #[test]
     fn get_interface_requires_ifindex_or_wdev() {
-        let parsed = Nl80211IfaceParsed {
+        let parsed = Nl80211InterfaceParsed {
             if_name: Some("wlan0".to_string()),
             ..Default::default()
         };

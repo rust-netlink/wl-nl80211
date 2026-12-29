@@ -9,8 +9,8 @@ mod wiphy;
 
 pub use self::{
     bss::Nl80211BssParsed, connect::Nl80211ConnectParsed,
-    iface::Nl80211IfaceParsed, key::Nl80211KeyParsed, scan::Nl80211ScanParsed,
-    wiphy::Nl80211WiphyParsed,
+    iface::Nl80211InterfaceParsed, key::Nl80211KeyParsed,
+    scan::Nl80211ScanParsed, wiphy::Nl80211WiphyParsed,
 };
 
 use netlink_packet_core::Nla;

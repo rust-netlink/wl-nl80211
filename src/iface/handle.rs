@@ -3,9 +3,9 @@
 use crate::parsed::validate_ifname;
 use crate::{
     Nl80211Attr, Nl80211AttrsBuilder, Nl80211Command, Nl80211Error,
-    Nl80211Handle, Nl80211IfaceParsed, Nl80211Iftype,
-    Nl80211InterfaceDeleteRequest, Nl80211InterfaceGetRequest,
-    Nl80211InterfaceNewRequest, Nl80211InterfaceSetRequest,
+    Nl80211Handle, Nl80211Iftype, Nl80211InterfaceDeleteRequest,
+    Nl80211InterfaceGetRequest, Nl80211InterfaceNewRequest,
+    Nl80211InterfaceParsed, Nl80211InterfaceSetRequest,
     Nl80211InterfaceVendorRequest, Nl80211WiphySetRequest,
 };
 
@@ -94,7 +94,7 @@ impl Nl80211InterfaceHandle {
     /// results are returned.
     pub async fn dump_parsed(
         &self,
-    ) -> Result<Vec<Nl80211IfaceParsed>, Nl80211Error> {
+    ) -> Result<Vec<Nl80211InterfaceParsed>, Nl80211Error> {
         self.get(Vec::new()).execute_parsed().await
     }
 
@@ -105,7 +105,7 @@ impl Nl80211InterfaceHandle {
     pub async fn get_parsed(
         &self,
         if_index: u32,
-    ) -> Result<Nl80211IfaceParsed, Nl80211Error> {
+    ) -> Result<Nl80211InterfaceParsed, Nl80211Error> {
         self.get(vec![Nl80211Attr::IfIndex(if_index)])
             .execute_parsed()
             .await?
@@ -137,7 +137,7 @@ impl Nl80211InterfaceHandle {
     pub async fn get_by_name(
         &self,
         if_name: &str,
-    ) -> Result<Nl80211IfaceParsed, Nl80211Error> {
+    ) -> Result<Nl80211InterfaceParsed, Nl80211Error> {
         validate_ifname("if_name", if_name)?;
         self.dump_parsed()
             .await?
@@ -159,7 +159,7 @@ impl Nl80211InterfaceHandle {
     /// interface.
     pub async fn set_parsed(
         &self,
-        parsed: Nl80211IfaceParsed,
+        parsed: Nl80211InterfaceParsed,
     ) -> Result<(), Nl80211Error> {
         let mut set_iface_config = parsed.clone();
         set_iface_config.mac = None;
