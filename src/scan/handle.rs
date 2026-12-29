@@ -193,8 +193,12 @@ impl Nl80211AttrsBuilder<Nl80211Scan> {
     ///
     /// Recommended for scheduled scans: without it a process that dies
     /// without stopping its scan leaves the hardware scanning.
-    pub fn socket_owner(self) -> Self {
-        self.replace(Nl80211Attr::SocketOwner)
+    pub fn socket_owner(self, enable: bool) -> Self {
+        if enable {
+            self.replace(Nl80211Attr::SocketOwner)
+        } else {
+            self.remove(Nl80211Attr::SocketOwner.kind_bare())
+        }
     }
 
     /// Duration in unit of TU(1024 microseconds(µs)
