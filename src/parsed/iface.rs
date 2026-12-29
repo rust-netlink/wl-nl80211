@@ -41,6 +41,24 @@ pub struct Nl80211IfaceParsed {
 }
 
 impl Nl80211IfaceParsed {
+    /// Create a configuration targeting `if_index`.
+    ///
+    /// Other fields start unset and can be assigned directly.
+    pub fn new(if_index: u32) -> Self {
+        Self {
+            if_index: Some(if_index),
+            ..Default::default()
+        }
+    }
+
+    /// Create a configuration targeting the interface with `wdev` identifier.
+    pub fn new_wdev(wdev: u64) -> Self {
+        Self {
+            wdev: Some(wdev),
+            ..Default::default()
+        }
+    }
+
     /// Build a single netlink message for `cmd`.
     ///
     /// `if_name` is validated whenever present, even for commands that

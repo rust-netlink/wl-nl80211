@@ -59,6 +59,27 @@ fn connection_constructors_use_nl80211_error() {
 }
 
 #[test]
+fn parsed_config_constructors_set_required_fields() {
+    let connect = Nl80211ConnectParsed::new(2, "Test-WIFI");
+    assert_eq!(connect.if_index, Some(2));
+    assert_eq!(connect.ssid, Some("Test-WIFI".into()));
+
+    let scan = Nl80211ScanParsed::new(3);
+    assert_eq!(scan.if_index, Some(3));
+
+    let key = Nl80211KeyParsed::new(4);
+    assert_eq!(key.if_index, Some(4));
+
+    let iface = Nl80211IfaceParsed::new(5);
+    assert_eq!(iface.if_index, Some(5));
+    assert_eq!(iface.wdev, None);
+
+    let iface = Nl80211IfaceParsed::new_wdev(0x17_0000_0001);
+    assert_eq!(iface.if_index, None);
+    assert_eq!(iface.wdev, Some(0x17_0000_0001));
+}
+
+#[test]
 fn reachable_public_types_are_nameable() {
     let _ = type_name::<Option<Nl80211AttrsBuilder<Nl80211Key>>>();
     let _ = type_name::<Option<Nl80211SetKeyRequest>>();

@@ -46,6 +46,14 @@ pub struct Nl80211KeyParsed {
 }
 
 impl Nl80211KeyParsed {
+    /// Create a configuration for `if_index` with all optional fields unset.
+    pub fn new(if_index: u32) -> Self {
+        Self {
+            if_index: Some(if_index),
+            ..Default::default()
+        }
+    }
+
     /// Build a single message for `cmd` (`NewKey` or `SetKey`).
     pub fn build(
         &self,
