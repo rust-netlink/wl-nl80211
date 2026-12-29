@@ -12,8 +12,11 @@ use crate::{
     Nl80211WowlanRequest,
 };
 
-/// A handle to send connection management commands (`NL80211_CMD_CONNECT` and
-/// `NL80211_CMD_DISCONNECT`) for a station (managed) interface.
+/// A handle for station connection lifecycle, security and offload commands.
+///
+/// Covers connect/disconnect/authenticate/associate, keys, PMKSA and PMK
+/// management, management and control-port frames, CQM, rekey offload and
+/// WoWLAN on a station (managed) interface.
 #[derive(Debug, Clone)]
 pub struct Nl80211ConnectionHandle(Nl80211Handle);
 

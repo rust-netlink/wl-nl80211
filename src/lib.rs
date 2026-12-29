@@ -48,10 +48,8 @@ pub use netlink_proto as proto;
 pub use netlink_proto::sys;
 
 pub use self::ap::{
-    Nl80211MacAcl, Nl80211MacAclRequest, Nl80211RadarDetect,
+    Nl80211ApHandle, Nl80211MacAcl, Nl80211MacAclRequest, Nl80211RadarDetect,
     Nl80211RadarDetectRequest, Nl80211StartAp, Nl80211StartApRequest,
-    Nl80211StationAdd, Nl80211StationAddRequest, Nl80211StationDel,
-    Nl80211StationDelRequest, Nl80211StationSet, Nl80211StationSetRequest,
     Nl80211StopAp, Nl80211StopApRequest,
 };
 pub use self::builder::Nl80211AttrsBuilder;
@@ -109,7 +107,10 @@ pub use self::scan::{
     Nl80211ScanTriggerRequest,
 };
 pub use self::station::{
-    Nl80211StationDumpRequest, Nl80211StationGetRequest, Nl80211StationHandle,
+    Nl80211StationAdd, Nl80211StationAddRequest, Nl80211StationDel,
+    Nl80211StationDelRequest, Nl80211StationDumpRequest,
+    Nl80211StationGetRequest, Nl80211StationHandle, Nl80211StationSet,
+    Nl80211StationSetRequest,
 };
 pub use self::survey::{
     Nl80211Survey, Nl80211SurveyGetRequest, Nl80211SurveyHandle,

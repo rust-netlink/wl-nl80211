@@ -11,11 +11,9 @@ use netlink_packet_generic::GenlMessage;
 use netlink_proto::ConnectionHandle;
 
 use crate::{
-    Nl80211ConnectionHandle, Nl80211Error, Nl80211InterfaceHandle,
-    Nl80211MacAclRequest, Nl80211Message, Nl80211RadarDetectRequest,
-    Nl80211RegHandle, Nl80211ScanHandle, Nl80211StartApRequest,
-    Nl80211StationAddRequest, Nl80211StationDelRequest, Nl80211StationHandle,
-    Nl80211StationSetRequest, Nl80211StopApRequest, Nl80211SurveyHandle,
+    Nl80211ApHandle, Nl80211ConnectionHandle, Nl80211Error,
+    Nl80211InterfaceHandle, Nl80211Message, Nl80211RegHandle,
+    Nl80211ScanHandle, Nl80211StationHandle, Nl80211SurveyHandle,
     Nl80211WiphyHandle,
 };
 
@@ -55,6 +53,12 @@ impl Nl80211Handle {
         Nl80211StationHandle::new(self.clone())
     }
 
+    /// Access access point operations (`NL80211_CMD_START_AP`,
+    /// `NL80211_CMD_STOP_AP`, MAC ACLs and DFS radar detection).
+    pub fn ap(&self) -> Nl80211ApHandle {
+        Nl80211ApHandle::new(self.clone())
+    }
+
     /// Access wiphy operations (equivalent to `iw phy`).
     pub fn wiphy(&self) -> Nl80211WiphyHandle {
         Nl80211WiphyHandle::new(self.clone())
@@ -80,65 +84,6 @@ impl Nl80211Handle {
     /// `iw reg set`).
     pub fn reg(&self) -> Nl80211RegHandle {
         Nl80211RegHandle::new(self.clone())
-    }
-
-    /// Start an access point (`NL80211_CMD_START_AP`). The attributes are
-    /// normally produced by [`crate::Nl80211StartAp`].
-    pub fn start_ap(
-        &self,
-        attributes: Vec<crate::Nl80211Attr>,
-    ) -> Nl80211StartApRequest {
-        Nl80211StartApRequest::new(self.clone(), attributes)
-    }
-
-    /// Stop an access point (`NL80211_CMD_STOP_AP`). The attributes are
-    /// normally produced by [`crate::Nl80211StopAp`].
-    pub fn stop_ap(
-        &self,
-        attributes: Vec<crate::Nl80211Attr>,
-    ) -> Nl80211StopApRequest {
-        Nl80211StopApRequest::new(self.clone(), attributes)
-    }
-
-    /// Add a station to an AP interface (`NL80211_CMD_NEW_STATION`).
-    pub fn station_add(
-        &self,
-        attributes: Vec<crate::Nl80211Attr>,
-    ) -> Nl80211StationAddRequest {
-        Nl80211StationAddRequest::new(self.clone(), attributes)
-    }
-
-    /// Modify a station (`NL80211_CMD_SET_STATION`).
-    pub fn station_set(
-        &self,
-        attributes: Vec<crate::Nl80211Attr>,
-    ) -> Nl80211StationSetRequest {
-        Nl80211StationSetRequest::new(self.clone(), attributes)
-    }
-
-    /// Delete a station (`NL80211_CMD_DEL_STATION`).
-    pub fn station_del(
-        &self,
-        attributes: Vec<crate::Nl80211Attr>,
-    ) -> Nl80211StationDelRequest {
-        Nl80211StationDelRequest::new(self.clone(), attributes)
-    }
-
-    /// Configure the station MAC ACL (`NL80211_CMD_SET_MAC_ACL`).
-    pub fn set_mac_acl(
-        &self,
-        attributes: Vec<crate::Nl80211Attr>,
-    ) -> Nl80211MacAclRequest {
-        Nl80211MacAclRequest::new(self.clone(), attributes)
-    }
-
-    /// Start DFS channel availability check
-    /// (`NL80211_CMD_RADAR_DETECT`).
-    pub fn radar_detect(
-        &self,
-        attributes: Vec<crate::Nl80211Attr>,
-    ) -> Nl80211RadarDetectRequest {
-        Nl80211RadarDetectRequest::new(self.clone(), attributes)
     }
 
     /// Send a raw nl80211 request and return the response stream.

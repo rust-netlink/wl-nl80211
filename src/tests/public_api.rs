@@ -22,6 +22,7 @@ fn handles_are_clone_and_debug() {
     fn assert_traits<T: Clone + std::fmt::Debug>() {}
 
     assert_traits::<crate::Nl80211Handle>();
+    assert_traits::<crate::Nl80211ApHandle>();
     assert_traits::<crate::Nl80211ConnectionHandle>();
     assert_traits::<crate::Nl80211InterfaceHandle>();
     assert_traits::<crate::Nl80211RegHandle>();
