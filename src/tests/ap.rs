@@ -4,10 +4,11 @@ use netlink_packet_core::{EthernetProtocol, Parseable};
 
 use crate::{
     Ieee80211CapabilityInfo, Ieee80211ElementHeCap, Ieee80211ElementHtCap,
-    Nl80211AclPolicy, Nl80211Attr, Nl80211AuthType, Nl80211ChannelWidth,
-    Nl80211Command, Nl80211HiddenSsid, Nl80211MacAcl, Nl80211RadarDetect,
-    Nl80211Ssid, Nl80211StaFlagUpdate, Nl80211StaFlags, Nl80211StartAp,
-    Nl80211StationAdd, Nl80211StationDel, Nl80211StationSet, Nl80211StopAp,
+    Nl80211AclPolicy, Nl80211ApSettingsFlags, Nl80211Attr, Nl80211AuthType,
+    Nl80211ChannelWidth, Nl80211Command, Nl80211HiddenSsid, Nl80211MacAcl,
+    Nl80211RadarDetect, Nl80211Ssid, Nl80211StaFlagUpdate, Nl80211StaFlags,
+    Nl80211StartAp, Nl80211StationAdd, Nl80211StationDel, Nl80211StationSet,
+    Nl80211StopAp,
 };
 
 #[test]
@@ -24,7 +25,9 @@ fn test_start_ap_builder() {
         .dtim_period(2)
         .hidden_ssid(Nl80211HiddenSsid::NotInUse)
         .auth_type(Nl80211AuthType::OpenSystem)
-        .control_port(EthernetProtocol::Pae)
+        .control_port(true)
+        .control_port_ethertype(EthernetProtocol::Pae)
+        .ap_settings_flags(Nl80211ApSettingsFlags::ExternalAuthSupport)
         .ap_isolate(true)
         .ie_probe_resp(ie_probe_resp.clone())
         .ie_assoc_resp(ie_assoc_resp.clone())
@@ -50,9 +53,28 @@ fn test_start_ap_builder() {
             EthernetProtocol::Pae
         ))
     );
+    assert!(attrs.contains(&Nl80211Attr::ApSettingsFlags(
+        Nl80211ApSettingsFlags::ExternalAuthSupport
+    )));
     assert!(attrs.contains(&Nl80211Attr::IeProbeResp(ie_probe_resp)));
     assert!(attrs.contains(&Nl80211Attr::IeAssocResp(ie_assoc_resp)));
     assert!(attrs.contains(&Nl80211Attr::WiphyFreq(2412)));
+}
+
+#[test]
+fn test_start_ap_builder_control_port_disable() {
+    let attrs = Nl80211StartAp::new(571)
+        .control_port(true)
+        .control_port_ethertype(EthernetProtocol::Pae)
+        .control_port(false)
+        .build();
+
+    assert!(!attrs.contains(&Nl80211Attr::ControlPort));
+    assert!(
+        attrs.contains(&Nl80211Attr::ControlPortEthertype(
+            EthernetProtocol::Pae
+        ))
+    );
 }
 
 #[test]
