@@ -72,6 +72,18 @@ pub struct Nl80211ConnectParsed {
 }
 
 impl Nl80211ConnectParsed {
+    /// Create a configuration for `if_index` and `ssid`.
+    ///
+    /// All supported commands require both fields. Other fields start
+    /// unset and can be assigned directly.
+    pub fn new(if_index: u32, ssid: impl Into<Nl80211Ssid>) -> Self {
+        Self {
+            if_index: Some(if_index),
+            ssid: Some(ssid.into()),
+            ..Default::default()
+        }
+    }
+
     /// Build a single netlink message for `cmd`.
     ///
     /// All three commands require `if_index` and `ssid`. `Connect` requires

@@ -45,6 +45,14 @@ pub struct Nl80211ScanParsed {
 }
 
 impl Nl80211ScanParsed {
+    /// Create a configuration for `if_index` with all optional fields unset.
+    pub fn new(if_index: u32) -> Self {
+        Self {
+            if_index: Some(if_index),
+            ..Default::default()
+        }
+    }
+
     /// Build a single message for `cmd` (`TriggerScan` or `StartSchedScan`).
     ///
     /// Both commands require `if_index` and accept `ssids`, `frequencies`,
