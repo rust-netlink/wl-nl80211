@@ -2,7 +2,7 @@
 
 use netlink_packet_core::{EthernetProtocol, Nla};
 
-use super::{build_message, validate_ssid};
+use super::{build_message, reject_fields, validate_ssid};
 use crate::{
     ETH_ALEN, Ieee80211AkmSuite, Ieee80211CipherSuite, Nl80211Attr,
     Nl80211AuthType, Nl80211Command, Nl80211Error, Nl80211Message, Nl80211Ssid,
@@ -79,12 +79,11 @@ impl Nl80211ConnectParsed {
     /// `mac` and `frequency`.
     ///
     /// - `Authenticate` requires `auth_type`, which determines whether
-    ///   `auth_data` is required or forbidden. It rejects `prev_bssid` and
-    ///   ignores WPA/RSN, privacy, management frame protection, control port,
-    ///   `socket_owner` and `external_auth_support` settings without validating
-    ///   them.
+    ///   `auth_data` is required or forbidden. It rejects `prev_bssid`,
+    ///   WPA/RSN, privacy, management frame protection, control port,
+    ///   `socket_owner` and `external_auth_support` settings.
     /// - `Connect` and `Associate` reject `auth_data` and validate the security
-    ///   and control port settings. `Associate` ignores `auth_type` and
+    ///   and control port settings. `Associate` rejects `auth_type` and
     ///   `external_auth_support`.
     pub fn build(
         &self,
@@ -159,12 +158,36 @@ impl Nl80211ConnectParsed {
                 }
             }
             Nl80211Command::Authenticate => {
-                if self.prev_bssid.is_some() {
-                    return Err(Nl80211Error::invalid_input(
-                        "`prev_bssid` is not valid for \
-                         `NL80211_CMD_AUTHENTICATE`",
-                    ));
-                }
+                reject_fields(
+                    "NL80211_CMD_AUTHENTICATE",
+                    &[
+                        ("prev_bssid", self.prev_bssid.is_some()),
+                        ("wpa_versions", self.wpa_versions.is_some()),
+                        ("ciphers_pairwise", self.ciphers_pairwise.is_some()),
+                        ("cipher_group", self.cipher_group.is_some()),
+                        ("akm_suites", self.akm_suites.is_some()),
+                        ("privacy", self.privacy.is_some()),
+                        ("use_mfp", self.use_mfp.is_some()),
+                        ("control_port", self.control_port.is_some()),
+                        (
+                            "control_port_ethertype",
+                            self.control_port_ethertype.is_some(),
+                        ),
+                        (
+                            "control_port_over_nl80211",
+                            self.control_port_over_nl80211.is_some(),
+                        ),
+                        (
+                            "control_port_no_encrypt",
+                            self.control_port_no_encrypt.is_some(),
+                        ),
+                        ("socket_owner", self.socket_owner.is_some()),
+                        (
+                            "external_auth_support",
+                            self.external_auth_support.is_some(),
+                        ),
+                    ],
+                )?;
                 if self.mac.is_none() {
                     return Err(Nl80211Error::invalid_input(
                         "`mac` is required for `NL80211_CMD_AUTHENTICATE`",
@@ -213,11 +236,17 @@ impl Nl80211ConnectParsed {
                 }
             }
             Nl80211Command::Associate => {
-                if self.auth_data.is_some() {
-                    return Err(Nl80211Error::invalid_input(
-                        "`auth_data` is not valid for `NL80211_CMD_ASSOCIATE`",
-                    ));
-                }
+                reject_fields(
+                    "NL80211_CMD_ASSOCIATE",
+                    &[
+                        ("auth_data", self.auth_data.is_some()),
+                        ("auth_type", self.auth_type.is_some()),
+                        (
+                            "external_auth_support",
+                            self.external_auth_support.is_some(),
+                        ),
+                    ],
+                )?;
                 if self.mac.is_none() {
                     return Err(Nl80211Error::invalid_input(
                         "`mac` is required for `NL80211_CMD_ASSOCIATE`",
@@ -583,7 +612,14 @@ mod tests {
 
     #[test]
     fn authenticate_requires_auth_data_for_sae() {
-        let mut config = wpa3_config();
+        let mut config = Nl80211ConnectParsed {
+            if_index: Some(7),
+            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            mac: Some(BSSID),
+            frequency: Some(5180),
+            auth_type: Some(Nl80211AuthType::Sae),
+            ..Default::default()
+        };
         let err = config.build(Nl80211Command::Authenticate).unwrap_err();
         assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
 
@@ -593,6 +629,56 @@ mod tests {
             msg.attributes
                 .contains(&Nl80211Attr::AuthData(vec![0x11; 102]))
         );
+    }
+
+    #[test]
+    fn authenticate_rejects_connect_only_fields() {
+        let mut config = wpa3_config();
+        config.auth_data = Some(vec![0x11; 102]);
+        let err = config.build(Nl80211Command::Authenticate).unwrap_err();
+        assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
+
+        let mut config = Nl80211ConnectParsed {
+            if_index: Some(7),
+            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            mac: Some(BSSID),
+            frequency: Some(5180),
+            auth_type: Some(Nl80211AuthType::OpenSystem),
+            socket_owner: Some(true),
+            ..Default::default()
+        };
+        let err = config.build(Nl80211Command::Authenticate).unwrap_err();
+        assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
+
+        config.socket_owner = None;
+        config.external_auth_support = Some(true);
+        let err = config.build(Nl80211Command::Authenticate).unwrap_err();
+        assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn associate_rejects_auth_only_fields() {
+        let config = Nl80211ConnectParsed {
+            if_index: Some(7),
+            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            mac: Some(BSSID),
+            frequency: Some(2412),
+            auth_type: Some(Nl80211AuthType::OpenSystem),
+            ..Default::default()
+        };
+        let err = config.build(Nl80211Command::Associate).unwrap_err();
+        assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
+
+        let config = Nl80211ConnectParsed {
+            if_index: Some(7),
+            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            mac: Some(BSSID),
+            frequency: Some(2412),
+            external_auth_support: Some(true),
+            ..Default::default()
+        };
+        let err = config.build(Nl80211Command::Associate).unwrap_err();
+        assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
     }
 
     #[test]

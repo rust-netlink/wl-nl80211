@@ -2,7 +2,7 @@
 
 use netlink_packet_core::Nla;
 
-use super::{build_message, validate_ssid};
+use super::{build_message, reject_fields, validate_ssid};
 use crate::{
     Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Message,
     Nl80211ScanFlags, Nl80211SchedScanMatch, Nl80211SchedScanMatchAttr,
@@ -51,8 +51,8 @@ impl Nl80211ScanParsed {
     /// `socket_owner` and `ie`.
     ///
     /// - `TriggerScan` accepts `scan_flags` and `measurement_duration`. It
-    ///   ignores all `sched_scan_*` fields without validating them.
-    /// - `StartSchedScan` ignores `scan_flags` and `measurement_duration`. It
+    ///   rejects all `sched_scan_*` fields.
+    /// - `StartSchedScan` rejects `scan_flags` and `measurement_duration`. It
     ///   requires either a nonzero `sched_scan_interval` or a nonempty
     ///   `sched_scan_plans` list, but not both.
     pub fn build(
@@ -169,6 +169,21 @@ impl Nl80211ScanParsed {
 
         match cmd {
             Nl80211Command::TriggerScan => {
+                reject_fields(
+                    "NL80211_CMD_TRIGGER_SCAN",
+                    &[
+                        (
+                            "sched_scan_interval",
+                            self.sched_scan_interval.is_some(),
+                        ),
+                        ("sched_scan_delay", self.sched_scan_delay.is_some()),
+                        (
+                            "sched_scan_matches",
+                            self.sched_scan_matches.is_some(),
+                        ),
+                        ("sched_scan_plans", self.sched_scan_plans.is_some()),
+                    ],
+                )?;
                 if let Some(flags) = self.scan_flags {
                     attributes.push(Nl80211Attr::ScanFlags(flags));
                 }
@@ -177,6 +192,16 @@ impl Nl80211ScanParsed {
                 }
             }
             Nl80211Command::StartSchedScan => {
+                reject_fields(
+                    "NL80211_CMD_START_SCHED_SCAN",
+                    &[
+                        ("scan_flags", self.scan_flags.is_some()),
+                        (
+                            "measurement_duration",
+                            self.measurement_duration.is_some(),
+                        ),
+                    ],
+                )?;
                 self.validate_sched_scan(wiphy)?;
                 if let Some(interval) = self.sched_scan_interval {
                     attributes.push(Nl80211Attr::SchedScanInterval(interval));
@@ -428,6 +453,41 @@ mod tests {
         assert!(msg.attributes.contains(&Nl80211Attr::SocketOwner));
         let parsed_again = Nl80211ScanParsed::from(&msg);
         assert_eq!(parsed_again, parsed);
+    }
+
+    #[test]
+    fn rejects_fields_of_the_other_scan_command() {
+        let trigger_with_sched = Nl80211ScanParsed {
+            if_index: Some(2),
+            sched_scan_interval: Some(10),
+            ..Default::default()
+        };
+        let err = trigger_with_sched
+            .build(Nl80211Command::TriggerScan)
+            .unwrap_err();
+        assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
+
+        let sched_with_trigger = Nl80211ScanParsed {
+            if_index: Some(2),
+            sched_scan_interval: Some(10),
+            scan_flags: Some(Nl80211ScanFlags::Flush),
+            ..Default::default()
+        };
+        let err = sched_with_trigger
+            .build(Nl80211Command::StartSchedScan)
+            .unwrap_err();
+        assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
+
+        let sched_with_duration = Nl80211ScanParsed {
+            if_index: Some(2),
+            sched_scan_interval: Some(10),
+            measurement_duration: Some(60),
+            ..Default::default()
+        };
+        let err = sched_with_duration
+            .build(Nl80211Command::StartSchedScan)
+            .unwrap_err();
+        assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
     }
 
     #[test]

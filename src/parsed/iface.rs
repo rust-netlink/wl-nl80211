@@ -2,7 +2,7 @@
 
 use netlink_packet_core::Nla;
 
-use super::{build_message, validate_ifname};
+use super::{build_message, reject_fields, validate_ifname};
 use crate::{
     ETH_ALEN, Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Iftype,
     Nl80211Message, Nl80211TxPowerSetting,
@@ -47,8 +47,8 @@ impl Nl80211IfaceParsed {
     /// do not send it.
     ///
     /// - `GetInterface` and `SetInterface` target `if_index` or, if absent,
-    ///   `wdev`. `SetInterface` sends only the target, `iftype` and
-    ///   `use_4addr`. It ignores `mac`, `wiphy` and transmit power settings.
+    ///   `wdev`. `SetInterface` sends the target, `iftype` and `use_4addr`, and
+    ///   rejects `mac`, `wiphy` and transmit power settings.
     /// - `NewInterface` requires `wiphy`, `if_name` and `iftype`. It also
     ///   accepts `mac` and `use_4addr`.
     /// - `SetWiphy` applies transmit power settings, targeting `if_index`,
@@ -78,6 +78,15 @@ impl Nl80211IfaceParsed {
                 attributes.push(self.target_wdev_or_ifindex()?);
             }
             Nl80211Command::SetInterface => {
+                reject_fields(
+                    "NL80211_CMD_SET_INTERFACE",
+                    &[
+                        ("wiphy", self.wiphy.is_some()),
+                        ("mac", self.mac.is_some()),
+                        ("tx_power_setting", self.tx_power_setting.is_some()),
+                        ("tx_power_level", self.tx_power_level.is_some()),
+                    ],
+                )?;
                 attributes.push(self.target_wdev_or_ifindex()?);
                 if let Some(iftype) = self.iftype {
                     attributes.push(Nl80211Attr::Iftype(iftype));
@@ -257,7 +266,14 @@ mod tests {
         assert_eq!(parsed.tx_power_level, Some(2000));
         assert_eq!(parsed.use_4addr, Some(true));
 
-        let msg = parsed.build(Nl80211Command::SetInterface).unwrap();
+        let err = parsed.build(Nl80211Command::SetInterface).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::InvalidInput);
+
+        let mut set_config = parsed.clone();
+        set_config.mac = None;
+        set_config.wiphy = None;
+        set_config.tx_power_level = None;
+        let msg = set_config.build(Nl80211Command::SetInterface).unwrap();
         assert_eq!(
             msg.attributes,
             vec![
@@ -270,6 +286,35 @@ mod tests {
         let parsed_again = Nl80211IfaceParsed::from(&msg);
         assert_eq!(parsed_again.if_index, Some(7));
         assert_eq!(parsed_again.iftype, Some(Nl80211Iftype::Station));
+    }
+
+    #[test]
+    fn set_interface_rejects_mac_wiphy_and_tx_power() {
+        for config in [
+            Nl80211IfaceParsed {
+                if_index: Some(7),
+                mac: Some([0x02, 0x00, 0x00, 0x00, 0x01, 0x00]),
+                ..Default::default()
+            },
+            Nl80211IfaceParsed {
+                if_index: Some(7),
+                wiphy: Some(3),
+                ..Default::default()
+            },
+            Nl80211IfaceParsed {
+                if_index: Some(7),
+                tx_power_setting: Some(Nl80211TxPowerSetting::Automatic),
+                ..Default::default()
+            },
+            Nl80211IfaceParsed {
+                if_index: Some(7),
+                tx_power_level: Some(2000),
+                ..Default::default()
+            },
+        ] {
+            let err = config.build(Nl80211Command::SetInterface).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::InvalidInput);
+        }
     }
 
     #[test]
