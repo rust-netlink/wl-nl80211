@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 
 use crate::{
-    ETH_ALEN, Nl80211Handle, Nl80211StationDumpRequest,
-    Nl80211StationGetRequest,
+    ETH_ALEN, Nl80211Attr, Nl80211Handle, Nl80211StationAddRequest,
+    Nl80211StationDelRequest, Nl80211StationDumpRequest,
+    Nl80211StationGetRequest, Nl80211StationSetRequest,
 };
 
-/// A handle for station query commands (`iw dev DEV station`).
+/// A handle for station query and management commands (`iw dev DEV station`).
 #[derive(Debug, Clone)]
 pub struct Nl80211StationHandle(Nl80211Handle);
 
@@ -29,5 +30,35 @@ impl Nl80211StationHandle {
         mac_address: [u8; ETH_ALEN],
     ) -> Nl80211StationGetRequest {
         Nl80211StationGetRequest::new(self.0.clone(), if_index, mac_address)
+    }
+
+    /// Add a station to an AP interface (`NL80211_CMD_NEW_STATION`).
+    ///
+    /// The attributes are normally produced by [`crate::Nl80211StationAdd`].
+    pub fn add(
+        &self,
+        attributes: Vec<Nl80211Attr>,
+    ) -> Nl80211StationAddRequest {
+        Nl80211StationAddRequest::new(self.0.clone(), attributes)
+    }
+
+    /// Modify a station (`NL80211_CMD_SET_STATION`).
+    ///
+    /// The attributes are normally produced by [`crate::Nl80211StationSet`].
+    pub fn set(
+        &self,
+        attributes: Vec<Nl80211Attr>,
+    ) -> Nl80211StationSetRequest {
+        Nl80211StationSetRequest::new(self.0.clone(), attributes)
+    }
+
+    /// Delete a station (`NL80211_CMD_DEL_STATION`).
+    ///
+    /// The attributes are normally produced by [`crate::Nl80211StationDel`].
+    pub fn delete(
+        &self,
+        attributes: Vec<Nl80211Attr>,
+    ) -> Nl80211StationDelRequest {
+        Nl80211StationDelRequest::new(self.0.clone(), attributes)
     }
 }
