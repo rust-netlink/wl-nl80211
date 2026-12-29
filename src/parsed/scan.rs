@@ -73,14 +73,6 @@ impl Nl80211ScanParsed {
         self.build_with_limits(cmd, Some(wiphy))
     }
 
-    /// Build the netlink message(s) using the same rules as [`Self::build`].
-    pub fn build_messages(
-        &self,
-        cmd: Nl80211Command,
-    ) -> Result<Vec<Nl80211Message>, Nl80211Error> {
-        Ok(vec![self.build(cmd)?])
-    }
-
     fn build_with_limits(
         &self,
         cmd: Nl80211Command,
