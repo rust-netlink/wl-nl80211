@@ -2,7 +2,9 @@
 
 use netlink_packet_core::{NlasIterator, Parseable};
 
-use crate::{Nl80211Attr, Nl80211Command, Nl80211IfaceParsed, Nl80211Iftype};
+use crate::{
+    Nl80211Attr, Nl80211Command, Nl80211Iftype, Nl80211InterfaceParsed,
+};
 
 fn parse_attrs(raw: &[u8]) -> Vec<Nl80211Attr> {
     NlasIterator::new(raw)
@@ -22,7 +24,7 @@ fn test_captured_set_interface_parsed() {
         0x03, 0x00, 0x00, 0x00,
     ];
     let attrs = parse_attrs(&raw[20..]);
-    let parsed = Nl80211IfaceParsed::from(attrs.clone());
+    let parsed = Nl80211InterfaceParsed::from(attrs.clone());
     assert_eq!(parsed.wdev, Some(0x17_0000_0001));
     assert_eq!(parsed.iftype, Some(Nl80211Iftype::Ap));
 

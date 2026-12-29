@@ -17,7 +17,7 @@
 use std::process::{Command, Stdio};
 
 use wl_nl80211::{
-    ErrorKind, Nl80211Handle, Nl80211IfaceParsed, Nl80211Iftype,
+    ErrorKind, Nl80211Handle, Nl80211Iftype, Nl80211InterfaceParsed,
     Nl80211ScanParsed, Nl80211Ssid, Nl80211WiphyParsed,
 };
 
@@ -168,7 +168,7 @@ async fn iface_get_by_name_and_set_parsed_round_trip() {
 
     // Switch back to station mode for the scan.
     run("ip", &["link", "set", IFACE_NAME, "down"]);
-    let mut config: Nl80211IfaceParsed = parsed;
+    let mut config: Nl80211InterfaceParsed = parsed;
     config.iftype = Some(Nl80211Iftype::Station);
     handle
         .interface()

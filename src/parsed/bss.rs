@@ -86,12 +86,13 @@ impl Nl80211BssParsed {
         }
     }
 
-    /// Rebuild the `NL80211_BSS_*` attribute list this BSS was parsed from.
+    /// Rebuild the `NL80211_ATTR_BSS` attribute containing the `NL80211_BSS_*`
+    /// attribute list this BSS was parsed from.
     ///
     /// When no raw information elements are stored, the parsed `elements`,
     /// or the `ssid` and `rsn` fields, are emitted into
     /// `NL80211_BSS_INFORMATION_ELEMENTS`.
-    pub fn build(&self) -> Result<Vec<Nl80211BssInfo>, Nl80211Error> {
+    pub fn build(&self) -> Result<Vec<Nl80211Attr>, Nl80211Error> {
         let mut infos = Vec::new();
         if let Some(bssid) = self.bssid {
             infos.push(Nl80211BssInfo::Bssid(bssid));
@@ -173,7 +174,7 @@ impl Nl80211BssParsed {
             infos.push(Nl80211BssInfo::UseFor(use_for));
         }
         infos.sort_unstable_by_key(|info| info.kind_bare());
-        Ok(infos)
+        Ok(vec![Nl80211Attr::Bss(infos)])
     }
 }
 
@@ -295,6 +296,15 @@ mod tests {
         emit_elements(&elements).unwrap()
     }
 
+    fn built_infos(parsed: &Nl80211BssParsed) -> Vec<Nl80211BssInfo> {
+        let attrs = parsed.build().unwrap();
+        assert_eq!(attrs.len(), 1);
+        match attrs.into_iter().next().unwrap() {
+            Nl80211Attr::Bss(infos) => infos,
+            attr => panic!("expected BSS attribute, got {attr:?}"),
+        }
+    }
+
     #[test]
     fn parse_and_build_bss_round_trip() {
         let rsn = sample_rsn();
@@ -317,7 +327,7 @@ mod tests {
         assert_eq!(parsed.rsn, Some(rsn));
         assert!(parsed.elements.is_some());
 
-        let rebuilt = parsed.build().unwrap();
+        let rebuilt = built_infos(&parsed);
         assert!(rebuilt.contains(&Nl80211BssInfo::RawInformationElements(
             raw_elements("Test-WIFI", sample_rsn())
         )));
@@ -338,7 +348,7 @@ mod tests {
         assert_eq!(beacon_only.rsn, Some(sample_rsn()));
         assert!(beacon_only.elements.is_some());
 
-        let rebuilt = beacon_only.build().unwrap();
+        let rebuilt = built_infos(&beacon_only);
         assert!(rebuilt.iter().any(|info| matches!(
             info,
             Nl80211BssInfo::RawBeaconInformationElements(_)
@@ -372,7 +382,7 @@ mod tests {
             rsn: Some(sample_rsn()),
             ..Default::default()
         };
-        let infos = parsed.build().unwrap();
+        let infos = built_infos(&parsed);
         let raw = infos
             .iter()
             .find_map(|info| match info {

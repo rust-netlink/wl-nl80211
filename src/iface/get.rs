@@ -7,7 +7,7 @@ use netlink_packet_generic::GenlMessage;
 
 use crate::{
     Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Handle,
-    Nl80211IfaceParsed, Nl80211Message, nl80211_execute,
+    Nl80211InterfaceParsed, Nl80211Message, nl80211_execute,
 };
 
 /// Sends an `NL80211_CMD_GET_INTERFACE` request or dump.
@@ -54,10 +54,10 @@ impl Nl80211InterfaceGetRequest {
     /// if the dump is interrupted or messages are lost.
     pub async fn execute_parsed(
         self,
-    ) -> Result<Vec<Nl80211IfaceParsed>, Nl80211Error> {
+    ) -> Result<Vec<Nl80211InterfaceParsed>, Nl80211Error> {
         self.execute()
             .await
-            .map_ok(|msg| Nl80211IfaceParsed::from(msg.payload))
+            .map_ok(|msg| Nl80211InterfaceParsed::from(msg.payload))
             .try_collect()
             .await
     }

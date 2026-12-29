@@ -92,7 +92,7 @@ pub use self::key_request::{
     Nl80211Key, Nl80211KeyRequest, Nl80211SetKeyRequest,
 };
 pub use self::parsed::{
-    Nl80211BssParsed, Nl80211ConnectParsed, Nl80211IfaceParsed,
+    Nl80211BssParsed, Nl80211ConnectParsed, Nl80211InterfaceParsed,
     Nl80211KeyParsed, Nl80211ScanParsed, Nl80211WiphyParsed,
 };
 pub use self::reg::{
@@ -116,7 +116,7 @@ pub use self::survey::{
     Nl80211Survey, Nl80211SurveyGetRequest, Nl80211SurveyHandle,
 };
 pub use self::wiphy::{
-    Nl80211Channel, Nl80211WiphyGetRequest, Nl80211WiphyHandle,
+    Nl80211Wiphy, Nl80211WiphyGetRequest, Nl80211WiphyHandle,
     Nl80211WiphySetRequest,
 };
 pub use self::wowlan_request::{Nl80211Wowlan, Nl80211WowlanRequest};

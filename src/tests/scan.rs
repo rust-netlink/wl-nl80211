@@ -207,12 +207,10 @@ fn test_captured_scan_reply_bss_parsed() {
         Some(Ieee80211RsnCapabilities::Mfpc | Ieee80211RsnCapabilities::Mfpr)
     );
 
-    let rebuilt = parsed.build().unwrap();
     let mut original = infos;
-    let mut rebuilt = rebuilt;
     original.sort_unstable_by_key(|a| a.kind_bare());
-    rebuilt.sort_unstable_by_key(|a| a.kind_bare());
-    assert_eq!(rebuilt, original);
+    let rebuilt = parsed.build().unwrap();
+    assert_eq!(rebuilt, vec![Nl80211Attr::Bss(original)]);
 }
 
 // Captured `iw wlan0 scan` request: `NL80211_ATTR_IFINDEX`, a wildcard

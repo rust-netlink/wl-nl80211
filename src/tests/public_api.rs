@@ -9,7 +9,7 @@ use crate::{
     Nl80211AttrsBuilder, Nl80211BssParsed, Nl80211ConnectParsed, Nl80211Cqm,
     Nl80211DfsState, Nl80211Error, Nl80211EventDisconnect,
     Nl80211EventRadarDetect, Nl80211EventRegChange, Nl80211EventStationDeleted,
-    Nl80211EventWiphyRegChange, Nl80211IfaceParsed, Nl80211Key,
+    Nl80211EventWiphyRegChange, Nl80211InterfaceParsed, Nl80211Key,
     Nl80211KeyParsed, Nl80211MacAclRequest, Nl80211RadarDetectRequest,
     Nl80211RegGetRequest, Nl80211RegSetRequest, Nl80211RekeyOffload,
     Nl80211ScanParsed, Nl80211SetKeyRequest, Nl80211StationDumpRequest,
@@ -71,11 +71,11 @@ fn parsed_config_constructors_set_required_fields() {
     let key = Nl80211KeyParsed::new(4);
     assert_eq!(key.if_index, Some(4));
 
-    let iface = Nl80211IfaceParsed::new(5);
+    let iface = Nl80211InterfaceParsed::new(5);
     assert_eq!(iface.if_index, Some(5));
     assert_eq!(iface.wdev, None);
 
-    let iface = Nl80211IfaceParsed::new_wdev(0x17_0000_0001);
+    let iface = Nl80211InterfaceParsed::new_wdev(0x17_0000_0001);
     assert_eq!(iface.if_index, None);
     assert_eq!(iface.wdev, Some(0x17_0000_0001));
 }
@@ -113,7 +113,7 @@ fn reachable_public_types_are_nameable() {
     let _ = type_name::<Option<Nl80211Error>>();
     let _ = type_name::<Option<Nl80211BssParsed>>();
     let _ = type_name::<Option<Nl80211ConnectParsed>>();
-    let _ = type_name::<Option<Nl80211IfaceParsed>>();
+    let _ = type_name::<Option<Nl80211InterfaceParsed>>();
     let _ = type_name::<Option<Nl80211KeyParsed>>();
     let _ = type_name::<Option<Nl80211ScanParsed>>();
     let _ = type_name::<Option<Nl80211WiphyParsed>>();

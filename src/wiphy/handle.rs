@@ -39,19 +39,19 @@ impl Nl80211WiphyHandle {
     }
 }
 
-/// Builder for channel settings used with [`Nl80211WiphyHandle::set`]
-/// (`NL80211_CMD_SET_WIPHY`).
+/// Builder for `NL80211_CMD_SET_WIPHY` channel settings used with
+/// [`Nl80211WiphyHandle::set`].
 #[derive(Debug)]
-pub struct Nl80211Channel;
+pub struct Nl80211Wiphy;
 
-impl Nl80211Channel {
+impl Nl80211Wiphy {
     /// Start building channel settings for the interface `if_index`.
     pub fn new(if_index: u32) -> Nl80211AttrsBuilder<Self> {
         Nl80211AttrsBuilder::<Self>::new().if_index(if_index)
     }
 }
 
-impl Nl80211AttrsBuilder<Nl80211Channel> {
+impl Nl80211AttrsBuilder<Nl80211Wiphy> {
     /// Primary frequency in MHz (`NL80211_ATTR_WIPHY_FREQ`).
     pub fn frequency(self, value: u32) -> Self {
         self.replace(Nl80211Attr::WiphyFreq(value))
