@@ -183,18 +183,35 @@ impl Nl80211Error {
         }
     }
 
-    /// The redacted netlink message attached to this error, when there is
-    /// one.
-    ///
-    /// For [`Self::NetlinkError`] this is the redacted request that triggered
-    /// the error. [`Self::UnexpectedRawMessage`] stores a raw message, which
-    /// is not returned by this method.
-    pub fn netlink_message(
+    /// Return the redacted request that triggered a [`Self::NetlinkError`],
+    /// when present.
+    pub fn request(
+        &self,
+    ) -> Option<&NetlinkMessage<GenlMessage<Nl80211Message>>> {
+        match self {
+            Self::NetlinkError { request, .. } => request.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// Return the unexpected nl80211 message stored by
+    /// [`Self::UnexpectedMessage`].
+    pub fn unexpected_message(
         &self,
     ) -> Option<&NetlinkMessage<GenlMessage<Nl80211Message>>> {
         match self {
             Self::UnexpectedMessage(msg) => Some(msg),
-            Self::NetlinkError { request, .. } => request.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// Return the unexpected raw generic-netlink message stored by
+    /// [`Self::UnexpectedRawMessage`].
+    pub fn unexpected_raw_message(
+        &self,
+    ) -> Option<&NetlinkMessage<RawGenlMessage>> {
+        match self {
+            Self::UnexpectedRawMessage(msg) => Some(msg),
             _ => None,
         }
     }
@@ -248,14 +265,14 @@ impl Nl80211Error {
         }
     }
 
-    pub(crate) fn unexpected_message(
+    pub(crate) fn from_unexpected_message(
         mut msg: NetlinkMessage<GenlMessage<Nl80211Message>>,
     ) -> Self {
         redact_message(&mut msg);
         Self::UnexpectedMessage(msg)
     }
 
-    pub(crate) fn unexpected_raw_message(
+    pub(crate) fn from_unexpected_raw_message(
         mut msg: NetlinkMessage<RawGenlMessage>,
     ) -> Self {
         redact_raw_message(&mut msg);
@@ -452,14 +469,16 @@ mod tests {
                 Nl80211Attr::Pmkid(Ieee80211Pmkid([0x99; 16])),
             ],
         );
-        let err = Nl80211Error::unexpected_message(NetlinkMessage::from(
+        let err = Nl80211Error::from_unexpected_message(NetlinkMessage::from(
             GenlMessage::from_payload(msg),
         ));
 
         let report = format!("{err:?}");
         assert!(!report.contains("17, 17, 17"));
         assert!(!report.contains("153, 153, 153"));
-        assert!(err.netlink_message().is_some());
+        assert!(err.unexpected_message().is_some());
+        assert!(err.request().is_none());
+        assert!(err.unexpected_raw_message().is_none());
 
         let Nl80211Error::UnexpectedMessage(msg) = err else {
             panic!("unexpected error variant")
@@ -520,10 +539,14 @@ mod tests {
         let request_msg =
             NetlinkMessage::from(GenlMessage::from_payload(request));
 
+        let err = Nl80211Error::from_netlink_error(error, Some(&request_msg));
+        assert!(err.request().is_some());
+        assert!(err.unexpected_message().is_none());
+        assert!(err.unexpected_raw_message().is_none());
         let Nl80211Error::NetlinkError {
             error: stored,
             request: stored_request,
-        } = Nl80211Error::from_netlink_error(error, Some(&request_msg))
+        } = err
         else {
             panic!("unexpected error variant")
         };
@@ -541,9 +564,11 @@ mod tests {
             NetlinkPayload::<RawGenlMessage>::Overrun(vec![0xaa; 32]),
         );
 
-        let Nl80211Error::UnexpectedRawMessage(msg) =
-            Nl80211Error::unexpected_raw_message(msg)
-        else {
+        let err = Nl80211Error::from_unexpected_raw_message(msg);
+        assert!(err.unexpected_raw_message().is_some());
+        assert!(err.request().is_none());
+        assert!(err.unexpected_message().is_none());
+        let Nl80211Error::UnexpectedRawMessage(msg) = err else {
             panic!("unexpected error variant")
         };
         let NetlinkPayload::Overrun(bytes) = msg.payload else {
