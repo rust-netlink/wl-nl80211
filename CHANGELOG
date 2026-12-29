@@ -1,4 +1,80 @@
 # Changelog
+## [1.0.0-rc3] - 2026-12-29
+### Breaking changes
+ - Split `Nl80211Event` into a struct with shared
+   `context: Nl80211EventContext` (`if_index`, `wiphy`, `wdev`) and
+   command-specific `kind: Nl80211EventKind`, move the previous event
+   variants to `Nl80211EventKind`, and remove per-payload identifier fields
+   from `Nl80211EventRadarDetect`, `Nl80211EventWiphyRegChange`,
+   `Nl80211EventStationDeleted`, and `Nl80211EventCqmRssi`. (0aa8374)
+ - Move `start_ap()`, `stop_ap()`, `set_mac_acl()`, and `radar_detect()`
+   from `Nl80211Handle` to the new `Nl80211ApHandle` returned by
+   `Nl80211Handle::ap()` as `start()`, `stop()`, `set_mac_acl()`, and
+   `radar_detect()`, and move `station_add()`, `station_set()`, and
+   `station_del()` to `Nl80211StationHandle` as `add()`, `set()`, and
+   `delete()`. (6d16877)
+ - Return `Nl80211AttrsBuilder<Self>` from the `Nl80211Key`, `Nl80211Cqm`,
+   `Nl80211RekeyOffload`, and `Nl80211Wowlan` constructors, remove their
+   dedicated request builder types, and move their specialized methods onto
+   `Nl80211AttrsBuilder` so all attribute-list builders share the
+   replace/append/remove API. (31e9af4)
+ - Rename `Nl80211IfaceParsed` to `Nl80211InterfaceParsed` and the
+   `SET_WIPHY` builder from `Nl80211Channel` to `Nl80211Wiphy`, and make
+   `Nl80211BssParsed::build()` return a single `Nl80211Attr::Bss` attribute
+   instead of `Vec<Nl80211BssInfo>`. (55cebb8)
+ - Remove the always-single-message `build_messages()` methods from the
+   parsed config types; use `build()`. (fc80aac)
+ - Change `Nl80211StartAp::control_port()` to take a `bool`, add
+   `control_port_ethertype()`, and make `ap_settings_flags()` take
+   `Nl80211ApSettingsFlags` instead of `u32`. (c16b655)
+ - Change `Nl80211Scan::socket_owner()` to take an enable `bool` and remove
+   `NL80211_ATTR_SOCKET_OWNER` when disabled. (4902a0d)
+ - Take `Ieee80211CapabilityInfo` instead of `u16` in station
+   `capability()` builders. (ee2ec38)
+ - Replace `Nl80211Error::netlink_message()` with `request()`,
+   `unexpected_message()`, and `unexpected_raw_message()`. (b59a32a)
+ - Remove the duplicate `NL80211_HIDDEN_SSID_NOT_IN_USE`,
+   `NL80211_HIDDEN_SSID_ZERO_LEN`, and `NL80211_HIDDEN_SSID_ZERO_CONTENTS`
+   constants in favor of the re-exported `Nl80211HiddenSsid` enum, and make
+   `ETH_ALEN` crate-private. (662e1b4, 36eea3a)
+ - Upgrade `netlink-packet-nl80211` from `1.0.0-rc3` to `1.0.0-rc6`, making
+   `Nl80211StaInfo::AirtimeLinkMetric` a `u32` and adding MLO
+   reconfiguration, EAPOL-Key no-MIC parsing, and new information element
+   and frame support. (5baf6bd, 5e8439e)
+
+### New features
+ - connect: Add `prev_bssid()` and `control_port_no_encrypt()` to
+   `Nl80211Connect`, and `control_port()` and `control_port_no_encrypt()` to
+   `Nl80211Associate`. (5809c75)
+ - iface: Add `execute_parsed()` to `Nl80211InterfaceGetRequest` and
+   `dump_parsed()` and `get_parsed(if_index)` to `Nl80211InterfaceHandle`.
+   (0a3fa28)
+ - parsed: Add `new()` constructors to `Nl80211ConnectParsed`,
+   `Nl80211InterfaceParsed`, `Nl80211KeyParsed`, and `Nl80211ScanParsed`,
+   plus `Nl80211InterfaceParsed::new_wdev()`. (52eac68)
+ - event: Classify `NL80211_CMD_SCAN_ABORTED` as `ScanAborted`, scheduled
+   scan notifications as `SchedScanStart`, `SchedScanResults`, and
+   `SchedScanStopped` with `Nl80211EventSchedScan { cookie }`, MLO link
+   removals as `LinksRemoved` with the removed link IDs, and
+   `NL80211_CMD_ASSOC_MLO_RECONF` as `AssocMloReconf` with the reconfiguration
+   response frame. (c4b214c, 56f5013, 8bc95b0, 5baf6bd)
+ - error: Add `Nl80211Error::IncompleteDump` and
+   `ErrorKind::IncompleteDump` for interrupted dumps and lost messages.
+   (c8b0dba)
+
+### Bug fixes
+ - dump: Check `NLM_F_DUMP_INTR` on every reply, including the final
+   `NLMSG_DONE`, report interrupted dumps and `NLMSG_OVERRUN` replies as
+   `Nl80211Error::IncompleteDump` instead of silently yielding partial
+   results, and consume successful `NLMSG_DONE` terminators. (c8b0dba)
+ - iface: Make `get_by_name()` verify the dump completed so it cannot return
+   a match from an interrupted dump, and use targeted requests for
+   `get_parsed()`. (0a3fa28)
+ - parsed: Reject fields ignored by the selected command with `InvalidInput`
+   instead of silently dropping them; `set_parsed()` strips
+   `SET_INTERFACE`-inapplicable fields while still applying transmit power
+   through `SET_WIPHY`. (e7e199c)
+
 ## [1.0.0-rc2] - 2026-12-18
 ### Breaking changes
  - Rename the `smol_socket` feature to `async_io`, which forwards to

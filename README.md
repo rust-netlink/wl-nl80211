@@ -46,7 +46,7 @@ Add the crate and the dependencies used by this example:
 [dependencies]
 futures-util = "0.3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
-wl-nl80211 = "1.0.0-rc2"
+wl-nl80211 = "1.0.0-rc3"
 ```
 
 The default feature uses a Tokio socket. The following program dumps all
@@ -75,7 +75,7 @@ default features and enable `async_io`:
 
 ```toml
 [dependencies]
-wl-nl80211 = { version = "1.0.0-rc2", default-features = false, features = ["async_io"] }
+wl-nl80211 = { version = "1.0.0-rc3", default-features = false, features = ["async_io"] }
 ```
 
 Use `new_connection_with_socket()` and
