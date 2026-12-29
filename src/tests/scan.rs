@@ -17,7 +17,7 @@ use crate::{
 
 const NL80211_CMD_START_SCHED_SCAN: u8 = 75;
 
-// `Nl80211Scan::socket_owner()` adds `NL80211_ATTR_SOCKET_OWNER` to a
+// `Nl80211Scan::socket_owner(true)` adds `NL80211_ATTR_SOCKET_OWNER` to a
 // scheduled scan request. The captured flag bytes are the
 // `NL80211_ATTR_SOCKET_OWNER` from the `NL80211_CMD_ASSOCIATE` request in
 // `tests/connect.rs` (`04 00 cc 00`); the kernel accepts the same flag on
@@ -26,7 +26,7 @@ const NL80211_CMD_START_SCHED_SCAN: u8 = 75;
 fn test_sched_scan_builder_socket_owner() {
     let attrs = Nl80211Scan::new(4)
         .ssids(vec!["".to_string(), "WifiRefTest".to_string()])
-        .socket_owner()
+        .socket_owner(true)
         .schedule_scan_match(vec![Nl80211SchedScanMatch(vec![
             Nl80211SchedScanMatchAttr::Ssid(Nl80211Ssid::from("WifiRefTest")),
         ])])
@@ -60,6 +60,16 @@ fn test_sched_scan_builder_socket_owner() {
     assert_eq!(buf, vec![0x04, 0x00, 0xcc, 0x00]);
 }
 
+#[test]
+fn test_sched_scan_builder_socket_owner_false() {
+    let attrs = Nl80211Scan::new(4)
+        .socket_owner(true)
+        .socket_owner(false)
+        .build();
+
+    assert!(!attrs.contains(&Nl80211Attr::SocketOwner));
+}
+
 // Passive scanning removes the nested `NL80211_ATTR_SCAN_SSIDS` attribute;
 // active scanning restores the wildcard SSID.
 #[test]
@@ -78,11 +88,11 @@ fn test_passive_scan_ssids() {
 }
 
 // Emit and re-parse a `NL80211_CMD_START_SCHED_SCAN` built with
-// `socket_owner()` to validate the generated message round-trips.
+// `socket_owner(true)` to validate the generated message round-trips.
 #[test]
 fn test_sched_scan_builder_message_round_trip() {
     let attributes = Nl80211Scan::new(4)
-        .socket_owner()
+        .socket_owner(true)
         .schedule_scan_plan(vec![Nl80211SchedScanPlan(vec![
             Nl80211SchedScanPlanAttr::Interval(10),
         ])])
