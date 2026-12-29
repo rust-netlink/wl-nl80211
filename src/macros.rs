@@ -29,7 +29,7 @@ macro_rules! try_nl80211 {
                         NetlinkPayload::Overrun(_) => {
                             Err(Nl80211Error::IncompleteDump)
                         }
-                        _ => Err(Nl80211Error::unexpected_message(
+                        _ => Err(Nl80211Error::from_unexpected_message(
                             NetlinkMessage::new(header, payload),
                         )),
                     }

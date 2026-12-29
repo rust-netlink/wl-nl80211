@@ -309,7 +309,7 @@ impl Nl80211Event {
                 return Err(Nl80211Error::from_netlink_error(err, None));
             }
             payload => {
-                return Err(Nl80211Error::unexpected_raw_message(
+                return Err(Nl80211Error::from_unexpected_raw_message(
                     NetlinkMessage::new(header, payload),
                 ));
             }
