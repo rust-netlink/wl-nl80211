@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::{NLM_F_ACK, NLM_F_REQUEST};
+use netlink_packet_core::{EthernetProtocol, NLM_F_ACK, NLM_F_REQUEST, Nla};
 
 use crate::{
     Ieee80211AkmSuite, Ieee80211CipherSuite, Nl80211ApSettingsFlags,
@@ -109,13 +109,20 @@ impl Nl80211AttrsBuilder<Nl80211StartAp> {
         self.replace(Nl80211Attr::ProbeResp(resp))
     }
 
-    /// Mark the AP control port as userspace-managed and set its EtherType.
-    pub fn control_port(
-        self,
-        ethertype: netlink_packet_core::EthernetProtocol,
-    ) -> Self {
-        self.replace(Nl80211Attr::ControlPort)
-            .replace(Nl80211Attr::ControlPortEthertype(ethertype))
+    /// Indicate that userspace controls the IEEE 802.1X port
+    /// (`NL80211_ATTR_CONTROL_PORT`).
+    pub fn control_port(self, enable: bool) -> Self {
+        if enable {
+            self.replace(Nl80211Attr::ControlPort)
+        } else {
+            self.remove(Nl80211Attr::ControlPort.kind_bare())
+        }
+    }
+
+    /// Ethernet protocol of the control port frames (normally
+    /// [`EthernetProtocol::Pae`], `ETH_P_PAE` = 0x888E).
+    pub fn control_port_ethertype(self, ethertype: EthernetProtocol) -> Self {
+        self.replace(Nl80211Attr::ControlPortEthertype(ethertype))
     }
 
     /// Inactivity timeout in seconds.
@@ -124,10 +131,8 @@ impl Nl80211AttrsBuilder<Nl80211StartAp> {
     }
 
     /// AP settings flags (`NL80211_ATTR_AP_SETTINGS_FLAGS`).
-    pub fn ap_settings_flags(self, flags: u32) -> Self {
-        self.replace(Nl80211Attr::ApSettingsFlags(
-            Nl80211ApSettingsFlags::from_bits_retain(flags),
-        ))
+    pub fn ap_settings_flags(self, flags: Nl80211ApSettingsFlags) -> Self {
+        self.replace(Nl80211Attr::ApSettingsFlags(flags))
     }
 
     /// Basic rates for the BSS.
