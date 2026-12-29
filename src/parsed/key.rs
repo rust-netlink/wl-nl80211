@@ -55,14 +55,6 @@ impl Nl80211KeyParsed {
         build_message(cmd, attributes)
     }
 
-    /// Build the netlink message(s) for `cmd`.
-    pub fn build_messages(
-        &self,
-        cmd: Nl80211Command,
-    ) -> Result<Vec<Nl80211Message>, Nl80211Error> {
-        Ok(vec![self.build(cmd)?])
-    }
-
     fn build_attributes(
         &self,
         cmd: Nl80211Command,

@@ -90,21 +90,8 @@ impl Nl80211ConnectParsed {
         &self,
         cmd: Nl80211Command,
     ) -> Result<Nl80211Message, Nl80211Error> {
-        let mut messages = self.build_messages(cmd)?;
-        Ok(messages.remove(0))
-    }
-
-    /// Build the netlink message(s) using the same rules as [`Self::build`].
-    ///
-    /// `CONNECT`, `AUTHENTICATE` and `ASSOCIATE` each take a single message;
-    /// this method also validates that every attribute fits into the 64 KiB
-    /// netlink attribute limit.
-    pub fn build_messages(
-        &self,
-        cmd: Nl80211Command,
-    ) -> Result<Vec<Nl80211Message>, Nl80211Error> {
         let attributes = self.build_attributes(cmd)?;
-        Ok(vec![build_message(cmd, attributes)?])
+        build_message(cmd, attributes)
     }
 
     fn build_attributes(
