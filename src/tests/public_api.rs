@@ -12,9 +12,10 @@ use crate::{
     Nl80211EventWiphyRegChange, Nl80211InterfaceParsed, Nl80211Key,
     Nl80211KeyParsed, Nl80211MacAclRequest, Nl80211RadarDetectRequest,
     Nl80211RegGetRequest, Nl80211RegSetRequest, Nl80211RekeyOffload,
-    Nl80211ScanParsed, Nl80211SetKeyRequest, Nl80211StationDumpRequest,
-    Nl80211StationGetRequest, Nl80211TxPowerSetting, Nl80211WiphyParsed,
-    Nl80211WmmRule, Nl80211Wowlan, genl, packet_nl80211, proto, sys,
+    Nl80211ScanParsed, Nl80211SetKeyRequest, Nl80211Ssid,
+    Nl80211StationDumpRequest, Nl80211StationGetRequest, Nl80211TxPowerSetting,
+    Nl80211WiphyParsed, Nl80211WmmRule, Nl80211Wowlan, genl, packet_nl80211,
+    proto, sys,
 };
 
 #[test]
@@ -61,9 +62,10 @@ fn connection_constructors_use_nl80211_error() {
 
 #[test]
 fn parsed_config_constructors_set_required_fields() {
-    let connect = Nl80211ConnectParsed::new(2, "Test-WIFI");
+    let connect =
+        Nl80211ConnectParsed::new(2, Nl80211Ssid::new("Test-WIFI").unwrap());
     assert_eq!(connect.if_index, Some(2));
-    assert_eq!(connect.ssid, Some("Test-WIFI".into()));
+    assert_eq!(connect.ssid, Some(Nl80211Ssid::new("Test-WIFI").unwrap()));
 
     let scan = Nl80211ScanParsed::new(3);
     assert_eq!(scan.if_index, Some(3));
@@ -106,6 +108,8 @@ fn reachable_public_types_are_nameable() {
     let _ = type_name::<Option<Ieee80211ElementSubBand>>();
     let _ = type_name::<Option<Ieee80211ElementOperating>>();
     let _ = type_name::<Option<Ieee80211EhtMcsNssSuppBw>>();
+    let _ = type_name::<Option<crate::Ieee80211SenderRole>>();
+    let _ = type_name::<Option<crate::Nl80211IftypeFrameTypeAttr>>();
     let _ = type_name::<Option<Nl80211DfsState>>();
     let _ = type_name::<Option<Nl80211WmmRule>>();
     let _ = type_name::<Option<Nl80211TxPowerSetting>>();

@@ -86,8 +86,8 @@ impl<T> Nl80211AttrsBuilder<T> {
     }
 
     /// Set the SSID (`NL80211_ATTR_SSID`), replacing any previous SSID.
-    pub fn ssid(self, ssid: impl Into<Nl80211Ssid>) -> Self {
-        self.replace(Nl80211Attr::Ssid(ssid.into()))
+    pub fn ssid(self, ssid: Nl80211Ssid) -> Self {
+        self.replace(Nl80211Attr::Ssid(ssid))
     }
 }
 
@@ -121,11 +121,14 @@ mod tests {
     #[test]
     fn ssid_replaces_existing_ssid() {
         let attrs = Nl80211AttrsBuilder::<()>::new()
-            .ssid("first")
-            .ssid("second")
+            .ssid(Nl80211Ssid::new("first").unwrap())
+            .ssid(Nl80211Ssid::new("second").unwrap())
             .build();
 
-        assert_eq!(vec![Nl80211Attr::Ssid(Nl80211Ssid::from("second"))], attrs);
+        assert_eq!(
+            vec![Nl80211Attr::Ssid(Nl80211Ssid::new("second").unwrap())],
+            attrs
+        );
     }
 
     #[test]

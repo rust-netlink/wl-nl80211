@@ -2,7 +2,7 @@
 
 use netlink_packet_core::{EthernetProtocol, Nla};
 
-use super::{build_message, reject_fields, validate_ssid};
+use super::{build_message, reject_fields};
 use crate::{
     ETH_ALEN, Ieee80211AkmSuite, Ieee80211CipherSuite, Nl80211Attr,
     Nl80211AuthType, Nl80211Command, Nl80211Error, Nl80211Message, Nl80211Ssid,
@@ -76,10 +76,10 @@ impl Nl80211ConnectParsed {
     ///
     /// All supported commands require both fields. Other fields start
     /// unset and can be assigned directly.
-    pub fn new(if_index: u32, ssid: impl Into<Nl80211Ssid>) -> Self {
+    pub fn new(if_index: u32, ssid: Nl80211Ssid) -> Self {
         Self {
             if_index: Some(if_index),
-            ssid: Some(ssid.into()),
+            ssid: Some(ssid),
             ..Default::default()
         }
     }
@@ -128,7 +128,6 @@ impl Nl80211ConnectParsed {
             .ssid
             .as_ref()
             .ok_or_else(|| Nl80211Error::invalid_input("`ssid` is required"))?;
-        validate_ssid("ssid", ssid)?;
         if cmd == Nl80211Command::Connect && ssid.as_bytes().is_empty() {
             return Err(Nl80211Error::invalid_input(
                 "`ssid` can not be empty for `NL80211_CMD_CONNECT`",
@@ -543,7 +542,7 @@ mod tests {
     fn wpa3_config() -> Nl80211ConnectParsed {
         Nl80211ConnectParsed {
             if_index: Some(7),
-            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            ssid: Some(Nl80211Ssid::new("Test-WIFI").unwrap()),
             mac: Some(BSSID),
             frequency: Some(5180),
             auth_type: Some(Nl80211AuthType::Sae),
@@ -596,7 +595,7 @@ mod tests {
     fn control_port_over_nl80211_requires_socket_owner() {
         let mut config = Nl80211ConnectParsed {
             if_index: Some(7),
-            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            ssid: Some(Nl80211Ssid::new("Test-WIFI").unwrap()),
             control_port: Some(true),
             control_port_ethertype: Some(EthernetProtocol::Pae),
             control_port_over_nl80211: Some(true),
@@ -614,7 +613,7 @@ mod tests {
     fn control_port_no_encrypt_requires_ethertype() {
         let config = Nl80211ConnectParsed {
             if_index: Some(7),
-            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            ssid: Some(Nl80211Ssid::new("Test-WIFI").unwrap()),
             control_port_no_encrypt: Some(true),
             ..Default::default()
         };
@@ -626,7 +625,7 @@ mod tests {
     fn authenticate_requires_auth_data_for_sae() {
         let mut config = Nl80211ConnectParsed {
             if_index: Some(7),
-            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            ssid: Some(Nl80211Ssid::new("Test-WIFI").unwrap()),
             mac: Some(BSSID),
             frequency: Some(5180),
             auth_type: Some(Nl80211AuthType::Sae),
@@ -652,7 +651,7 @@ mod tests {
 
         let mut config = Nl80211ConnectParsed {
             if_index: Some(7),
-            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            ssid: Some(Nl80211Ssid::new("Test-WIFI").unwrap()),
             mac: Some(BSSID),
             frequency: Some(5180),
             auth_type: Some(Nl80211AuthType::OpenSystem),
@@ -672,7 +671,7 @@ mod tests {
     fn associate_rejects_auth_only_fields() {
         let config = Nl80211ConnectParsed {
             if_index: Some(7),
-            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            ssid: Some(Nl80211Ssid::new("Test-WIFI").unwrap()),
             mac: Some(BSSID),
             frequency: Some(2412),
             auth_type: Some(Nl80211AuthType::OpenSystem),
@@ -683,7 +682,7 @@ mod tests {
 
         let config = Nl80211ConnectParsed {
             if_index: Some(7),
-            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            ssid: Some(Nl80211Ssid::new("Test-WIFI").unwrap()),
             mac: Some(BSSID),
             frequency: Some(2412),
             external_auth_support: Some(true),
@@ -697,7 +696,7 @@ mod tests {
     fn authenticate_rejects_auth_data_for_open_system() {
         let config = Nl80211ConnectParsed {
             if_index: Some(7),
-            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            ssid: Some(Nl80211Ssid::new("Test-WIFI").unwrap()),
             mac: Some(BSSID),
             frequency: Some(2412),
             auth_type: Some(Nl80211AuthType::OpenSystem),
@@ -712,7 +711,7 @@ mod tests {
     fn associate_rejects_optional_mfp_and_multiple_ciphers() {
         let mut config = Nl80211ConnectParsed {
             if_index: Some(7),
-            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            ssid: Some(Nl80211Ssid::new("Test-WIFI").unwrap()),
             mac: Some(BSSID),
             frequency: Some(2412),
             use_mfp: Some(Nl80211UseMfp::Optional),
@@ -746,14 +745,11 @@ mod tests {
     }
 
     #[test]
-    fn rejects_ssid_over_32_bytes() {
-        let config = Nl80211ConnectParsed {
-            if_index: Some(7),
-            ssid: Some(Nl80211Ssid::from(vec![b'a'; 33])),
-            ..Default::default()
-        };
-        let err = config.build(Nl80211Command::Connect).unwrap_err();
-        assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
+    fn accepts_max_length_ssid() {
+        let config =
+            Nl80211ConnectParsed::new(7, Nl80211Ssid::new([b'a'; 32]).unwrap());
+        assert!(config.build(Nl80211Command::Connect).is_ok());
+        assert!(Nl80211Ssid::new([b'a'; 33]).is_err());
     }
 
     #[test]
@@ -767,7 +763,7 @@ mod tests {
     fn oversized_attribute_is_reported_as_invalid_input() {
         let config = Nl80211ConnectParsed {
             if_index: Some(7),
-            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            ssid: Some(Nl80211Ssid::new("Test-WIFI").unwrap()),
             ie: Some(vec![0u8; u16::MAX as usize]),
             ..Default::default()
         };

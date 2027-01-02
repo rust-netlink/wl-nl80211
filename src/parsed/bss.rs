@@ -46,9 +46,10 @@ pub struct Nl80211BssParsed {
     pub information_elements: Option<Vec<u8>>,
     /// Raw `NL80211_BSS_BEACON_IES`.
     pub beacon_information_elements: Option<Vec<u8>>,
-    /// Raw `NL80211_BSS_PRESP_DATA` information elements.
-    pub probe_response_information_elements: Option<Vec<u8>>,
-    /// Parsed `information_elements` (or beacon/probe-response fallback).
+    /// Whether [`Self::information_elements`] and [`Self::tsf`] came from
+    /// a probe response (`NL80211_BSS_PRESP_DATA`).
+    pub probe_response_data: Option<bool>,
+    /// Parsed `information_elements` (or beacon fallback).
     pub elements: Option<Ieee80211Elements>,
     /// SSID element extracted from the information elements.
     pub ssid: Option<Nl80211Ssid>,
@@ -61,8 +62,7 @@ impl Nl80211BssParsed {
         let raw = self
             .information_elements
             .as_deref()
-            .or(self.beacon_information_elements.as_deref())
-            .or(self.probe_response_information_elements.as_deref());
+            .or(self.beacon_information_elements.as_deref());
         let Some(raw) = raw else {
             return;
         };
@@ -110,8 +110,7 @@ impl Nl80211BssParsed {
             infos.push(Nl80211BssInfo::Capability(capability));
         }
 
-        let has_other_raw_ies = self.beacon_information_elements.is_some()
-            || self.probe_response_information_elements.is_some();
+        let has_other_raw_ies = self.beacon_information_elements.is_some();
         let information_elements =
             if let Some(raw) = self.information_elements.as_ref() {
                 Some(raw.clone())
@@ -159,10 +158,8 @@ impl Nl80211BssParsed {
         if let Some(beacon_tsf) = self.beacon_tsf {
             infos.push(Nl80211BssInfo::BeaconTsf(beacon_tsf));
         }
-        if let Some(raw) = self.probe_response_information_elements.as_ref() {
-            infos.push(Nl80211BssInfo::RawProbeResponseInformationElements(
-                raw.clone(),
-            ));
+        if self.probe_response_data == Some(true) {
+            infos.push(Nl80211BssInfo::ProbeResponseData);
         }
         if let Some(last_seen_boottime) = self.last_seen_boottime {
             infos.push(Nl80211BssInfo::LastSeenBootTime(last_seen_boottime));
@@ -210,8 +207,8 @@ impl From<&[Nl80211BssInfo]> for Nl80211BssParsed {
                 }
                 Nl80211BssInfo::ChanWidth(v) => ret.chan_width = Some(*v),
                 Nl80211BssInfo::BeaconTsf(v) => ret.beacon_tsf = Some(*v),
-                Nl80211BssInfo::RawProbeResponseInformationElements(v) => {
-                    ret.probe_response_information_elements = Some(v.clone())
+                Nl80211BssInfo::ProbeResponseData => {
+                    ret.probe_response_data = Some(true)
                 }
                 Nl80211BssInfo::LastSeenBootTime(v) => {
                     ret.last_seen_boottime = Some(*v)
@@ -290,7 +287,7 @@ mod tests {
 
     fn raw_elements(ssid: &str, rsn: Ieee80211ElementRsn) -> Vec<u8> {
         let elements = Ieee80211Elements(vec![
-            Ieee80211Element::Ssid(Nl80211Ssid::from(ssid)),
+            Ieee80211Element::Ssid(Nl80211Ssid::new(ssid).unwrap()),
             Ieee80211Element::Rsn(rsn),
         ]);
         emit_elements(&elements).unwrap()
@@ -323,7 +320,7 @@ mod tests {
 
         assert_eq!(parsed.frequency, Some(2412));
         assert_eq!(parsed.signal_mbm, Some(-3000));
-        assert_eq!(parsed.ssid, Some(Nl80211Ssid::from("Test-WIFI")));
+        assert_eq!(parsed.ssid, Some(Nl80211Ssid::new("Test-WIFI").unwrap()));
         assert_eq!(parsed.rsn, Some(rsn));
         assert!(parsed.elements.is_some());
 
@@ -344,7 +341,10 @@ mod tests {
             ))]
             .as_slice(),
         );
-        assert_eq!(beacon_only.ssid, Some(Nl80211Ssid::from("Beacon-Only")));
+        assert_eq!(
+            beacon_only.ssid,
+            Some(Nl80211Ssid::new("Beacon-Only").unwrap())
+        );
         assert_eq!(beacon_only.rsn, Some(sample_rsn()));
         assert!(beacon_only.elements.is_some());
 
@@ -358,7 +358,10 @@ mod tests {
             Nl80211BssInfo::RawInformationElements(_)
         )));
         let parsed_again = Nl80211BssParsed::from(rebuilt.as_slice());
-        assert_eq!(parsed_again.ssid, Some(Nl80211Ssid::from("Beacon-Only")));
+        assert_eq!(
+            parsed_again.ssid,
+            Some(Nl80211Ssid::new("Beacon-Only").unwrap())
+        );
         assert_eq!(parsed_again.rsn, Some(sample_rsn()));
     }
 
@@ -378,7 +381,7 @@ mod tests {
     #[test]
     fn build_synthesizes_information_elements_from_ssid_and_rsn() {
         let parsed = Nl80211BssParsed {
-            ssid: Some(Nl80211Ssid::from("Test-WIFI")),
+            ssid: Some(Nl80211Ssid::new("Test-WIFI").unwrap()),
             rsn: Some(sample_rsn()),
             ..Default::default()
         };
@@ -395,8 +398,23 @@ mod tests {
         let elements = Ieee80211Elements::parse(&raw).unwrap();
         assert_eq!(
             elements.0[0],
-            Ieee80211Element::Ssid(Nl80211Ssid::from("Test-WIFI"))
+            Ieee80211Element::Ssid(Nl80211Ssid::new("Test-WIFI").unwrap())
         );
         assert_eq!(elements.0[1], Ieee80211Element::Rsn(sample_rsn()));
+    }
+
+    #[test]
+    fn probe_response_data_flag_round_trips() {
+        let parsed = Nl80211BssParsed {
+            tsf: Some(1234),
+            probe_response_data: Some(true),
+            ..Default::default()
+        };
+        let infos = built_infos(&parsed);
+        assert!(infos.contains(&Nl80211BssInfo::ProbeResponseData));
+        assert!(infos.contains(&Nl80211BssInfo::Tsf(1234)));
+        let parsed_again = Nl80211BssParsed::from(infos.as_slice());
+        assert_eq!(parsed_again.probe_response_data, Some(true));
+        assert_eq!(parsed_again.tsf, Some(1234));
     }
 }

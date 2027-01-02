@@ -32,11 +32,11 @@ impl Nl80211ConnectionHandle {
     /// for example:
     ///
     /// ```no_run
-    /// use wl_nl80211::Nl80211Connect;
+    /// use wl_nl80211::{Nl80211Connect, Nl80211Ssid};
     ///
     /// let if_index = 0u32;
     /// let attrs = Nl80211Connect::new(if_index)
-    ///     .ssid("Test-WIFI")
+    ///     .ssid(Nl80211Ssid::new("Test-WIFI").unwrap())
     ///     .wpa3_personal()
     ///     .build();
     /// # let _ = attrs;

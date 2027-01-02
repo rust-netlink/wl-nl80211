@@ -2,7 +2,7 @@
 
 use netlink_packet_core::Nla;
 
-use super::{build_message, reject_fields, validate_ssid};
+use super::{build_message, reject_fields};
 use crate::{
     Nl80211Attr, Nl80211Command, Nl80211Error, Nl80211Message,
     Nl80211ScanFlags, Nl80211SchedScanMatch, Nl80211SchedScanMatchAttr,
@@ -114,9 +114,6 @@ impl Nl80211ScanParsed {
                     u8::MAX,
                     ssids.len()
                 )));
-            }
-            for ssid in ssids {
-                validate_ssid("ssids", ssid)?;
             }
             if let Some(wiphy) = wiphy {
                 let max = match cmd {
@@ -442,7 +439,7 @@ mod tests {
             if_index: Some(2),
             ssids: Some(vec![
                 Nl80211Ssid::default(),
-                Nl80211Ssid::from("Test-WIFI"),
+                Nl80211Ssid::new("Test-WIFI").unwrap(),
             ]),
             scan_flags: Some(Nl80211ScanFlags::Flush),
             frequencies: Some(vec![2412, 5180]),
@@ -499,14 +496,14 @@ mod tests {
     }
 
     #[test]
-    fn rejects_long_ssid() {
+    fn accepts_max_length_ssid() {
         let parsed = Nl80211ScanParsed {
             if_index: Some(2),
-            ssids: Some(vec![Nl80211Ssid::from(vec![b'a'; 33])]),
+            ssids: Some(vec![Nl80211Ssid::new([b'a'; 32]).unwrap()]),
             ..Default::default()
         };
-        let err = parsed.build(Nl80211Command::TriggerScan).unwrap_err();
-        assert_eq!(err.kind(), crate::ErrorKind::InvalidInput);
+        assert!(parsed.build(Nl80211Command::TriggerScan).is_ok());
+        assert!(Nl80211Ssid::new([b'a'; 33]).is_err());
     }
 
     #[test]
@@ -552,7 +549,7 @@ mod tests {
             if_index: Some(2),
             sched_scan_interval: Some(10),
             sched_scan_matches: Some(vec![Nl80211SchedScanMatch(vec![
-                Nl80211SchedScanMatchAttr::Ssid(Nl80211Ssid::from("a")),
+                Nl80211SchedScanMatchAttr::Ssid(Nl80211Ssid::new("a").unwrap()),
                 Nl80211SchedScanMatchAttr::Bssid([0x02; 6]),
             ])]),
             ..Default::default()
@@ -560,7 +557,7 @@ mod tests {
         assert!(parsed.build(Nl80211Command::StartSchedScan).is_err());
 
         parsed.sched_scan_matches = Some(vec![Nl80211SchedScanMatch(vec![
-            Nl80211SchedScanMatchAttr::Ssid(Nl80211Ssid::from("a")),
+            Nl80211SchedScanMatchAttr::Ssid(Nl80211Ssid::new("a").unwrap()),
         ])]);
         assert!(parsed.build(Nl80211Command::StartSchedScan).is_ok());
     }
@@ -580,7 +577,10 @@ mod tests {
         };
         let mut parsed = Nl80211ScanParsed {
             if_index: Some(2),
-            ssids: Some(vec![Nl80211Ssid::default(), Nl80211Ssid::from("b")]),
+            ssids: Some(vec![
+                Nl80211Ssid::default(),
+                Nl80211Ssid::new("b").unwrap(),
+            ]),
             ..Default::default()
         };
         assert!(
@@ -589,7 +589,7 @@ mod tests {
                 .is_err()
         );
 
-        parsed.ssids = Some(vec![Nl80211Ssid::from("a")]);
+        parsed.ssids = Some(vec![Nl80211Ssid::new("a").unwrap()]);
         parsed.ie = Some(vec![1, 2, 3]);
         assert!(
             parsed
@@ -600,10 +600,10 @@ mod tests {
         parsed.ie = None;
         parsed.sched_scan_matches = Some(vec![
             Nl80211SchedScanMatch(vec![Nl80211SchedScanMatchAttr::Ssid(
-                Nl80211Ssid::from("a"),
+                Nl80211Ssid::new("a").unwrap(),
             )]),
             Nl80211SchedScanMatch(vec![Nl80211SchedScanMatchAttr::Ssid(
-                Nl80211Ssid::from("b"),
+                Nl80211Ssid::new("b").unwrap(),
             )]),
         ]);
         parsed.sched_scan_interval = Some(10);

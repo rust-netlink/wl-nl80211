@@ -30,8 +30,9 @@ pub struct Nl80211InterfaceParsed {
     /// Transmit power setting
     /// (`NL80211_ATTR_WIPHY_TX_POWER_SETTING`).
     pub tx_power_setting: Option<Nl80211TxPowerSetting>,
-    /// Transmit power level in mBm (`NL80211_ATTR_WIPHY_TX_POWER_LEVEL`).
-    pub tx_power_level: Option<u32>,
+    /// Transmit power level in signed mBm
+    /// (`NL80211_ATTR_WIPHY_TX_POWER_LEVEL`).
+    pub tx_power_level: Option<i32>,
     /// Whether 4-address mode is enabled (`NL80211_ATTR_4ADDR`).
     pub use_4addr: Option<bool>,
     /// Wireless device identifier (`NL80211_ATTR_WDEV`).
@@ -437,6 +438,22 @@ mod tests {
         };
         let err = parsed.build(Nl80211Command::SetWiphy).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn tx_power_level_preserves_negative_mbm() {
+        let parsed = Nl80211InterfaceParsed {
+            if_index: Some(7),
+            tx_power_level: Some(-100),
+            ..Default::default()
+        };
+        let msg = parsed.build(Nl80211Command::SetWiphy).unwrap();
+        assert!(
+            msg.attributes
+                .contains(&Nl80211Attr::WiphyTxPowerLevel(-100))
+        );
+        let parsed_again = Nl80211InterfaceParsed::from(&msg);
+        assert_eq!(parsed_again.tx_power_level, Some(-100));
     }
 
     #[test]

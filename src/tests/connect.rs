@@ -16,7 +16,7 @@ use crate::{
 fn test_external_auth_builder_pmkid() {
     let pmkid = Ieee80211Pmkid([0x42; 16]);
     let attrs = Nl80211ExternalAuth::new(7)
-        .ssid("Test-WIFI")
+        .ssid(Nl80211Ssid::new("Test-WIFI").unwrap())
         .bssid([0x02, 0x00, 0x00, 0x00, 0x01, 0x00])
         .status_code(Ieee80211StatusCode::Success)
         .pmkid(pmkid)
@@ -25,7 +25,7 @@ fn test_external_auth_builder_pmkid() {
     assert_eq!(
         vec![
             Nl80211Attr::IfIndex(7),
-            Nl80211Attr::Ssid(Nl80211Ssid::from("Test-WIFI")),
+            Nl80211Attr::Ssid(Nl80211Ssid::new("Test-WIFI").unwrap()),
             Nl80211Attr::StatusCode(Ieee80211StatusCode::Success),
             Nl80211Attr::Pmkid(pmkid),
             Nl80211Attr::Bssid([0x02, 0x00, 0x00, 0x00, 0x01, 0x00]),
@@ -40,7 +40,11 @@ fn assert_fullmac_connect_attrs(
     mfp: Option<Nl80211UseMfp>,
 ) {
     assert!(attrs.contains(&Nl80211Attr::IfIndex(7)));
-    assert!(attrs.contains(&Nl80211Attr::Ssid(Nl80211Ssid::from("Test-WIFI"))));
+    assert!(
+        attrs.contains(&Nl80211Attr::Ssid(
+            Nl80211Ssid::new("Test-WIFI").unwrap()
+        ))
+    );
     assert!(attrs.contains(&Nl80211Attr::Privacy));
     assert!(
         attrs.contains(&Nl80211Attr::WpaVersions(Nl80211WpaVersions::Wpa2))
@@ -68,7 +72,7 @@ fn assert_fullmac_connect_attrs(
 #[test]
 fn test_connect_builder_fullmac_psk() {
     let attrs = Nl80211Connect::new(7)
-        .ssid("Test-WIFI")
+        .ssid(Nl80211Ssid::new("Test-WIFI").unwrap())
         .wpa_versions(Nl80211WpaVersions::Wpa2)
         .ciphers_pairwise(vec![Ieee80211CipherSuite::Ccmp128])
         .cipher_group(Ieee80211CipherSuite::Ccmp128)
@@ -87,7 +91,7 @@ fn test_connect_builder_fullmac_psk() {
 #[test]
 fn test_connect_builder_fullmac_1x() {
     let attrs = Nl80211Connect::new(7)
-        .ssid("Test-WIFI")
+        .ssid(Nl80211Ssid::new("Test-WIFI").unwrap())
         .wpa_versions(Nl80211WpaVersions::Wpa2)
         .ciphers_pairwise(vec![Ieee80211CipherSuite::Ccmp128])
         .cipher_group(Ieee80211CipherSuite::Ccmp128)
@@ -106,7 +110,7 @@ fn test_connect_builder_fullmac_1x() {
 #[test]
 fn test_connect_builder_fullmac_owe() {
     let attrs = Nl80211Connect::new(7)
-        .ssid("Test-WIFI")
+        .ssid(Nl80211Ssid::new("Test-WIFI").unwrap())
         .wpa_versions(Nl80211WpaVersions::Wpa2)
         .ciphers_pairwise(vec![Ieee80211CipherSuite::Ccmp128])
         .cipher_group(Ieee80211CipherSuite::Ccmp128)
@@ -184,7 +188,10 @@ fn test_captured_fullmac_connect_parsed() {
     let parsed = Nl80211ConnectParsed::from(&message);
 
     assert_eq!(parsed.if_index, Some(2));
-    assert_eq!(parsed.ssid, Some(Nl80211Ssid::from("fullmac-test-01")));
+    assert_eq!(
+        parsed.ssid,
+        Some(Nl80211Ssid::new("fullmac-test-01").unwrap())
+    );
     assert_eq!(parsed.mac, Some([0x02, 0x00, 0x00, 0x00, 0x01, 0x00]));
     assert_eq!(parsed.frequency, Some(2412));
     assert_eq!(parsed.auth_type, Some(Nl80211AuthType::Sae));
@@ -210,7 +217,7 @@ fn test_captured_fullmac_connect_parsed() {
     assert_eq!(rebuilt.attributes.len(), 16);
     for attr in [
         Nl80211Attr::IfIndex(2),
-        Nl80211Attr::Ssid(Nl80211Ssid::from("fullmac-test-01")),
+        Nl80211Attr::Ssid(Nl80211Ssid::new("fullmac-test-01").unwrap()),
         Nl80211Attr::Mac([0x02, 0x00, 0x00, 0x00, 0x01, 0x00]),
         Nl80211Attr::WiphyFreq(2412),
         Nl80211Attr::AuthType(Nl80211AuthType::Sae),

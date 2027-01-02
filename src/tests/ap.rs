@@ -18,7 +18,7 @@ fn test_start_ap_builder() {
     let ie_probe_resp = vec![0x33; 10];
     let ie_assoc_resp = vec![0x44; 10];
     let attrs = Nl80211StartAp::new(571)
-        .ssid("Test-WIFI")
+        .ssid(Nl80211Ssid::new("Test-WIFI").unwrap())
         .beacon_head(beacon_head.clone())
         .beacon_tail(beacon_tail.clone())
         .beacon_interval(100)
@@ -35,7 +35,11 @@ fn test_start_ap_builder() {
         .build();
 
     assert!(attrs.contains(&Nl80211Attr::IfIndex(571)));
-    assert!(attrs.contains(&Nl80211Attr::Ssid(Nl80211Ssid::from("Test-WIFI"))));
+    assert!(
+        attrs.contains(&Nl80211Attr::Ssid(
+            Nl80211Ssid::new("Test-WIFI").unwrap()
+        ))
+    );
     assert!(attrs.contains(&Nl80211Attr::BeaconHead(beacon_head)));
     assert!(attrs.contains(&Nl80211Attr::BeaconTail(beacon_tail)));
     assert!(attrs.contains(&Nl80211Attr::BeaconInterval(100)));
@@ -100,7 +104,7 @@ fn test_new_station_builder() {
         .aid(1)
         .listen_interval(0)
         .flags2(update.clone())
-        .ht_capability(ht_cap)
+        .ht_capability(ht_cap.clone())
         .he_capability(he_cap.clone())
         .build();
     assert_eq!(9, attrs.len());
@@ -164,14 +168,14 @@ fn test_del_station_builder() {
 fn test_radar_detect_builder() {
     let attrs = Nl80211RadarDetect::new(7)
         .frequency(5260)
-        .channel_width(Nl80211ChannelWidth::Mhz(80))
+        .channel_width(Nl80211ChannelWidth::Mhz80)
         .center_frequency(5290)
         .build();
     assert_eq!(
         vec![
             Nl80211Attr::IfIndex(7),
             Nl80211Attr::WiphyFreq(5260),
-            Nl80211Attr::ChannelWidth(Nl80211ChannelWidth::Mhz(80)),
+            Nl80211Attr::ChannelWidth(Nl80211ChannelWidth::Mhz80),
             Nl80211Attr::CenterFreq1(5290),
         ],
         attrs
