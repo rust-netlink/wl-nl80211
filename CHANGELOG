@@ -1,4 +1,31 @@
 # Changelog
+## [1.0.0-rc4] - 2027-01-02
+### Breaking changes
+ - Upgrade `netlink-packet-nl80211` from `1.0.0-rc6` to `1.0.0-rc7`.
+   `Nl80211Ssid` construction is now fallible through `Nl80211Ssid::new()`
+   and `FromStr`, station width/RU-allocation fields and interface frame-type
+   kinds use typed enums, `Nl80211ChannelWidth` variants changed, and TX
+   power levels use signed `i32` mBm. (2b9ec34)
+ - Change `Nl80211AttrsBuilder::ssid()`, `Nl80211ConnectParsed::new()`, and
+   `Nl80211Scan::ssids()` to take `Nl80211Ssid` values instead of
+   `impl Into<Nl80211Ssid>`, and remove crate-local SSID length validation in
+   favor of checked `Nl80211Ssid` construction. (2b9ec34)
+ - Replace `Nl80211BssParsed::probe_response_information_elements` with
+   `probe_response_data: Option<bool>`, stop parsing probe-response
+   information elements, and emit `Nl80211BssInfo::ProbeResponseData` from
+   `build()`. (2b9ec34)
+ - Change `Nl80211InterfaceParsed::tx_power_level` from `Option<u32>` to
+   `Option<i32>` for signed mBm values. (2b9ec34)
+
+### New features
+ - Re-export `Ieee80211SenderRole` and `Nl80211IftypeFrameTypeAttr` from
+   `netlink-packet-nl80211`. (2b9ec34)
+
+### Bug fixes
+ - event: Preserve the zero-filled 16-octet Key MIC in EAPOL-Key message 1
+   instead of treating it as padding when emitting received control-port
+   frames. (2b9ec34)
+
 ## [1.0.0-rc3] - 2026-12-29
 ### Breaking changes
  - Split `Nl80211Event` into a struct with shared
