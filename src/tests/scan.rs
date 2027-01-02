@@ -25,10 +25,15 @@ const NL80211_CMD_START_SCHED_SCAN: u8 = 75;
 #[test]
 fn test_sched_scan_builder_socket_owner() {
     let attrs = Nl80211Scan::new(4)
-        .ssids(vec!["".to_string(), "WifiRefTest".to_string()])
+        .ssids(vec![
+            Nl80211Ssid::default(),
+            Nl80211Ssid::new("WifiRefTest").unwrap(),
+        ])
         .socket_owner(true)
         .schedule_scan_match(vec![Nl80211SchedScanMatch(vec![
-            Nl80211SchedScanMatchAttr::Ssid(Nl80211Ssid::from("WifiRefTest")),
+            Nl80211SchedScanMatchAttr::Ssid(
+                Nl80211Ssid::new("WifiRefTest").unwrap(),
+            ),
         ])])
         .schedule_scan_plan(vec![Nl80211SchedScanPlan(vec![
             Nl80211SchedScanPlanAttr::Interval(10),
@@ -41,12 +46,12 @@ fn test_sched_scan_builder_socket_owner() {
             Nl80211Attr::IfIndex(4),
             Nl80211Attr::ScanSsids(vec![
                 Nl80211Ssid::default(),
-                Nl80211Ssid::from("WifiRefTest"),
+                Nl80211Ssid::new("WifiRefTest").unwrap(),
             ]),
             Nl80211Attr::SchedScanMatch(vec![Nl80211SchedScanMatch(vec![
-                Nl80211SchedScanMatchAttr::Ssid(Nl80211Ssid::from(
-                    "WifiRefTest"
-                )),
+                Nl80211SchedScanMatchAttr::Ssid(
+                    Nl80211Ssid::new("WifiRefTest").unwrap(),
+                ),
             ])]),
             Nl80211Attr::SocketOwner,
             Nl80211Attr::SchedScanPlans(vec![Nl80211SchedScanPlan(vec![
@@ -185,7 +190,7 @@ fn test_captured_scan_reply_bss_parsed() {
     assert_eq!(parsed.frequency, Some(2412));
     assert_eq!(parsed.signal_mbm, Some(-3000));
     assert_eq!(parsed.beacon_interval, Some(100));
-    assert_eq!(parsed.ssid, Some(Nl80211Ssid::from("Test-WIFI")));
+    assert_eq!(parsed.ssid, Some(Nl80211Ssid::new("Test-WIFI").unwrap()));
     assert_eq!(
         parsed.capability,
         Some(

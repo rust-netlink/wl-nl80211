@@ -857,9 +857,9 @@ fn test_captured_control_port_frame_event() {
             assert_eq!(2, frame.protocol_version);
             let mut emitted = Vec::new();
             frame.emit(&mut emitted).unwrap();
-            // Message 1 has no Key MIC; the 16 trailing padding octets
-            // after its empty Key Data are ignored and not emitted.
-            assert_eq!(83, emitted.len());
+            // Message 1 carries a zero-filled 16-octet Key MIC, which is
+            // preserved instead of being treated as driver padding.
+            assert_eq!(99, emitted.len());
             // EAPOL version 2, type 3 (EAPOL-Key).
             assert_eq!(&emitted[0..2], &[0x02, 0x03]);
         }
@@ -1068,7 +1068,7 @@ fn test_captured_unknown_event() {
 // event model without asserting a specific real firmware wire encoding.
 #[test]
 fn test_synthetic_external_auth_event_retains_typed_and_raw_data() {
-    let ssid = Nl80211Ssid::from("Test-WIFI");
+    let ssid = Nl80211Ssid::new("Test-WIFI").unwrap();
     let bssid = [0x02, 0x00, 0x00, 0x00, 0x01, 0x00];
     let mld_address = [0x02, 0x00, 0x00, 0x00, 0x02, 0x00];
 

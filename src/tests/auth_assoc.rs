@@ -17,7 +17,7 @@ fn test_authenticate_open_builder() {
     let attrs = Nl80211Authenticate::new(464)
         .mac(AP_BSSID)
         .frequency(FREQ_MHZ)
-        .ssid(TEST_SSID)
+        .ssid(Nl80211Ssid::new(TEST_SSID).unwrap())
         .auth_type(Nl80211AuthType::OpenSystem)
         .build();
 
@@ -25,7 +25,10 @@ fn test_authenticate_open_builder() {
     assert!(attrs.contains(&Nl80211Attr::IfIndex(464)));
     assert!(attrs.contains(&Nl80211Attr::Mac(AP_BSSID)));
     assert!(attrs.contains(&Nl80211Attr::WiphyFreq(FREQ_MHZ)));
-    assert!(attrs.contains(&Nl80211Attr::Ssid(Nl80211Ssid::from(TEST_SSID))));
+    assert!(
+        attrs
+            .contains(&Nl80211Attr::Ssid(Nl80211Ssid::new(TEST_SSID).unwrap()))
+    );
     assert!(
         attrs.contains(&Nl80211Attr::AuthType(Nl80211AuthType::OpenSystem))
     );
@@ -37,7 +40,7 @@ fn test_authenticate_sae_commit_builder() {
     let attrs = Nl80211Authenticate::new(467)
         .mac(AP_BSSID)
         .frequency(FREQ_MHZ)
-        .ssid(TEST_SSID)
+        .ssid(Nl80211Ssid::new(TEST_SSID).unwrap())
         .auth_type(Nl80211AuthType::Sae)
         .auth_data(auth_data.clone())
         .build();
@@ -46,7 +49,10 @@ fn test_authenticate_sae_commit_builder() {
     assert!(attrs.contains(&Nl80211Attr::IfIndex(467)));
     assert!(attrs.contains(&Nl80211Attr::Mac(AP_BSSID)));
     assert!(attrs.contains(&Nl80211Attr::WiphyFreq(FREQ_MHZ)));
-    assert!(attrs.contains(&Nl80211Attr::Ssid(Nl80211Ssid::from(TEST_SSID))));
+    assert!(
+        attrs
+            .contains(&Nl80211Attr::Ssid(Nl80211Ssid::new(TEST_SSID).unwrap()))
+    );
     assert!(attrs.contains(&Nl80211Attr::AuthType(Nl80211AuthType::Sae)));
     assert!(attrs.contains(&Nl80211Attr::AuthData(auth_data)));
 }
@@ -57,7 +63,7 @@ fn test_authenticate_sae_confirm_builder() {
     let attrs = Nl80211Authenticate::new(467)
         .mac(AP_BSSID)
         .frequency(FREQ_MHZ)
-        .ssid(TEST_SSID)
+        .ssid(Nl80211Ssid::new(TEST_SSID).unwrap())
         .auth_type(Nl80211AuthType::Sae)
         .auth_data(auth_data.clone())
         .build();
@@ -72,7 +78,7 @@ fn test_associate_wpa2_builder() {
     let attrs = Nl80211Associate::new(464)
         .mac(AP_BSSID)
         .frequency(FREQ_MHZ)
-        .ssid(TEST_SSID)
+        .ssid(Nl80211Ssid::new(TEST_SSID).unwrap())
         .ie(ie.clone())
         .wpa_versions(Nl80211WpaVersions::Wpa2)
         .ciphers_pairwise(vec![Ieee80211CipherSuite::Ccmp128])
@@ -86,7 +92,10 @@ fn test_associate_wpa2_builder() {
     assert!(attrs.contains(&Nl80211Attr::IfIndex(464)));
     assert!(attrs.contains(&Nl80211Attr::Mac(AP_BSSID)));
     assert!(attrs.contains(&Nl80211Attr::WiphyFreq(FREQ_MHZ)));
-    assert!(attrs.contains(&Nl80211Attr::Ssid(Nl80211Ssid::from(TEST_SSID))));
+    assert!(
+        attrs
+            .contains(&Nl80211Attr::Ssid(Nl80211Ssid::new(TEST_SSID).unwrap()))
+    );
     assert!(attrs.contains(&Nl80211Attr::Ie(ie)));
     assert!(
         attrs.contains(&Nl80211Attr::WpaVersions(Nl80211WpaVersions::Wpa2))
@@ -114,7 +123,7 @@ fn test_associate_control_port_builder() {
     let attrs = Nl80211Associate::new(464)
         .mac(AP_BSSID)
         .frequency(FREQ_MHZ)
-        .ssid(TEST_SSID)
+        .ssid(Nl80211Ssid::new(TEST_SSID).unwrap())
         .control_port(true)
         .control_port_ethertype(EthernetProtocol::Pae)
         .control_port_no_encrypt(true)
@@ -138,7 +147,7 @@ fn test_associate_sae_builder() {
     let attrs = Nl80211Associate::new(467)
         .mac(AP_BSSID)
         .frequency(FREQ_MHZ)
-        .ssid(TEST_SSID)
+        .ssid(Nl80211Ssid::new(TEST_SSID).unwrap())
         .ie(ie.clone())
         .wpa_versions(Nl80211WpaVersions::Wpa3)
         .ciphers_pairwise(vec![Ieee80211CipherSuite::Ccmp128])

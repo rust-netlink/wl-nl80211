@@ -29,7 +29,7 @@ log = "0.4.14"
 genetlink = { default-features = false, version = "1.0.0-rc4" }
 netlink-packet-core = { version = "1.0.0" }
 netlink-packet-generic = "1.0.0-rc3"
-netlink-packet-nl80211 = "1.0.0-rc6"
+netlink-packet-nl80211 = "1.0.0-rc7"
 netlink-proto = { default-features = false, version = "1.0.0-rc4" }
 netlink-sys = { version = "1.0.0-rc3" }
 
